@@ -772,7 +772,7 @@ When discovery finds multiple candidate metakernel directories, the command list
 
 For missions whose metakernels live outside the default `{server}/{MISSION}/kernels/mk/` path — typically on PDS nodes rather than NAIF — the package ships `mission_registry.toml`, a curated list of verified alternate locations. The `mission add` flow checks this registry first, then falls back to the standard `kernels/mk/` probe.
 
-An empirical NAIF survey found that no missions use the speculative patterns (`spice_kernels/mk/`, `data/spice/mk/`, etc.) one might expect from naming convention alone; the registry is therefore deliberately sparse and only grows through verified contributions. See `docs/troubleshooting.qmd` for the contribution format. Registry entries may use absolute URLs (PDS nodes, mission websites), not just `{server}`/`{m}` placeholders.
+It lists the PDS archive folders of 32 NASA and JAXA missions whose metakernels exist only in NAIF's PDS archive (`pub/naif/pds/`), so `skd browse cassini` or `skd browse vco` works with no setup. An entry with a `server` field also makes a mission findable that no server lists at its top level (VCO, HYB2, MER1, MER2, EPOXI, CLPS, ARTEMIS2). See the troubleshooting page for the entry format. Registry entries may use absolute URLs (PDS nodes, mission websites), not just `{server}`/`{m}` placeholders.
 
 After setup, the command prints next steps for acquiring metakernels.
 

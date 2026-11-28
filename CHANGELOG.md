@@ -15,6 +15,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `server` field on an entry lets `skd browse vco` and `skd mission add VCO`
   find such a mission by name. The JAXA DARTS server holds only older copies
   of the same bundles, so it is not added as a server.
+- 30 more missions whose metakernels exist only in NAIF's PDS archive
+  now work with `skd browse <mission>`, among them CASSINI, MRO, LRO, JUNO,
+  MAVEN, MSL, MARS2020, MESSENGER, NEWHORIZONS, ORX and the MER rovers
+  (`MER1`, `MER2`). The six missions that already have `kernels/mk/` are left
+  as they were.
+
+### Fixed
+
+- Kernels of a metakernel in a PDS3 archive volume (`extras/mk/`) resolve
+  against the volume root, as the volume's `PATH_VALUES = ( './data' )`
+  intends. They used to resolve inside `extras/mk/`, so no kernel was found.
 
 ## [0.31.0] - 2026-11-28
 

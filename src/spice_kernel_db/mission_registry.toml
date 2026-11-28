@@ -42,3 +42,194 @@ server = "NASA"
 candidates = [
   "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/hyb2/hyb2_spice/spice_kernels/mk/",
 ]
+
+# ---------------------------------------------------------------------------
+# NAIF PDS archive bundles (surveyed 2026-11-28, each folder checked for .tm
+# files). Missions that already have a working kernels/mk/ are left out:
+# a second hit would make `mission add` stop and ask (BEPICOLOMBO,
+# EXOMARS2016, LADEE, MEX, ROSETTA, VEX).
+
+# Artemis II (crewed lunar flyby). NAIF's ARTEMIS folder is a different mission.
+[ARTEMIS2]
+server = "NASA"
+candidates = [
+  "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/artemis2/artemis2_spice/spice_kernels/mk/",
+]
+
+# Cassini.
+[CASSINI]
+candidates = [
+  "https://naif.jpl.nasa.gov/pub/naif/pds/data/co-s_j_e_v-spice-6-v1.0/cosp_1000/extras/mk/",
+]
+
+# Clementine.
+[CLEMENTINE]
+candidates = [
+  "https://naif.jpl.nasa.gov/pub/naif/pds/data/clem1-l-spice-6-v1.0/clsp_1000/extras/mk/",
+]
+
+# Commercial Lunar Payload Services landers.
+[CLPS]
+server = "NASA"
+candidates = [
+  "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/clps/clps_spice/spice_kernels/mk/",
+]
+
+# DART.
+[DART]
+candidates = [
+  "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/dart/dart_spice/spice_kernels/mk/",
+]
+
+# Dawn.
+[DAWN]
+candidates = [
+  "https://naif.jpl.nasa.gov/pub/naif/pds/data/dawn-m_a-spice-6-v1.0/dawnsp_1000/extras/mk/",
+]
+
+# Deep Impact prime mission.
+[DEEPIMPACT]
+candidates = [
+  "https://naif.jpl.nasa.gov/pub/naif/pds/data/di-c-spice-6-v1.0/disp_1000/extras/mk/",
+]
+
+# EPOXI, Deep Impact's extended mission (its kernels sit in NAIF's DEEPIMPACT folder).
+[EPOXI]
+server = "NASA"
+candidates = [
+  "https://naif.jpl.nasa.gov/pub/naif/pds/data/dif-c_e_x-spice-6-v1.0/epxsp_1000/extras/mk/",
+]
+
+# Deep Space 1.
+[DS1]
+candidates = [
+  "https://naif.jpl.nasa.gov/pub/naif/pds/data/ds1-a_c-spice-6-v1.0/ds1sp_1000/extras/mk/",
+]
+
+# GRAIL.
+[GRAIL]
+candidates = [
+  "https://naif.jpl.nasa.gov/pub/naif/pds/data/grail-l-spice-6-v1.0/grlsp_1000/extras/mk/",
+]
+
+# Hayabusa.
+[HAYABUSA]
+candidates = [
+  "https://naif.jpl.nasa.gov/pub/naif/pds/data/hay-a-spice-6-v1.0/haysp_1000/extras/mk/",
+]
+
+# InSight.
+[INSIGHT]
+candidates = [
+  "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/insight/insight_spice/spice_kernels/mk/",
+]
+
+# Juno (NAIF's operational metakernels are in JUNO/misc/mk/).
+[JUNO]
+candidates = [
+  "https://naif.jpl.nasa.gov/pub/naif/pds/data/jno-j_e_ss-spice-6-v1.0/jnosp_1000/extras/mk/",
+]
+
+# Lunar Reconnaissance Orbiter.
+[LRO]
+candidates = [
+  "https://naif.jpl.nasa.gov/pub/naif/pds/data/lro-l-spice-6-v1.0/lrosp_1000/extras/mk/",
+]
+
+# Lucy.
+[LUCY]
+candidates = [
+  "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/lucy/lucy_spice/spice_kernels/mk/",
+]
+
+# 2001 Mars Odyssey.
+[M01]
+candidates = [
+  "https://naif.jpl.nasa.gov/pub/naif/pds/data/ody-m-spice-6-v1.0/odsp_1000/extras/mk/",
+]
+
+# Mars 2020 (Perseverance).
+[MARS2020]
+candidates = [
+  "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/mars2020/mars2020_spice/spice_kernels/mk/",
+]
+
+# MAVEN.
+[MAVEN]
+candidates = [
+  "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/maven/maven_spice/spice_kernels/mk/",
+]
+
+# MER-1, Opportunity (its kernels sit in NAIF's MER folder).
+[MER1]
+server = "NASA"
+candidates = [
+  "https://naif.jpl.nasa.gov/pub/naif/pds/data/mer1-m-spice-6-v1.0/mer1sp_1000/extras/mk/",
+]
+
+# MER-2, Spirit (its kernels sit in NAIF's MER folder).
+[MER2]
+server = "NASA"
+candidates = [
+  "https://naif.jpl.nasa.gov/pub/naif/pds/data/mer2-m-spice-6-v1.0/mer2sp_1000/extras/mk/",
+]
+
+# MESSENGER.
+[MESSENGER]
+candidates = [
+  "https://naif.jpl.nasa.gov/pub/naif/pds/data/mess-e_v_h-spice-6-v1.0/messsp_1000/extras/mk/",
+]
+
+# Mars Global Surveyor.
+[MGS]
+candidates = [
+  "https://naif.jpl.nasa.gov/pub/naif/pds/data/mgs-m-spice-6-v1.0/mgsp_1000/extras/mk/",
+]
+
+# Mars Reconnaissance Orbiter.
+[MRO]
+candidates = [
+  "https://naif.jpl.nasa.gov/pub/naif/pds/data/mro-m-spice-6-v1.0/mrosp_1000/extras/mk/",
+]
+
+# Mars Science Laboratory (Curiosity).
+[MSL]
+candidates = [
+  "https://naif.jpl.nasa.gov/pub/naif/pds/data/msl-m-spice-6-v1.0/mslsp_1000/extras/mk/",
+]
+
+# NEAR Shoemaker.
+[NEAR]
+candidates = [
+  "https://naif.jpl.nasa.gov/pub/naif/pds/data/near-a-spice-6-v1.0/nearsp_1000/extras/mk/",
+]
+
+# New Horizons.
+[NEWHORIZONS]
+candidates = [
+  "https://naif.jpl.nasa.gov/pub/naif/pds/data/nh-j_p_ss-spice-6-v1.0/nhsp_1000/extras/mk/",
+]
+
+# OSIRIS-REx.
+[ORX]
+candidates = [
+  "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/orex/orex_spice/spice_kernels/mk/",
+]
+
+# Psyche.
+[PSYCHE]
+candidates = [
+  "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/psyche/psyche_spice/spice_kernels/mk/",
+]
+
+# Stardust.
+[SDU]
+candidates = [
+  "https://naif.jpl.nasa.gov/pub/naif/pds/data/sdu-c-spice-6-v1.0/sdsp_1000/extras/mk/",
+]
+
+# Viking Orbiters 1 and 2.
+[VIKING]
+candidates = [
+  "https://naif.jpl.nasa.gov/pub/naif/pds/data/vo1_vo2-m-spice-6-v1.0/vosp_1000/extras/mk/",
+]

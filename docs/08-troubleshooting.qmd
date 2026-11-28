@@ -255,16 +255,14 @@ A registry row written by an earlier version keeps its wrong mission until the m
 
 ## Mission has no metakernel directory at the default path
 
-`mission add` looks for a metakernel directory at `{server_url}{MISSION}/kernels/mk/`. Most NASA missions on NAIF do **not** have one — they publish individual per-type kernels (`ck/`, `fk/`, `lsk/`, `pck/`, `sclk/`, `spk/`) but no curated mission-wide `.tm` file. An empirical survey of NAIF in 2026 found:
+`mission add` looks for a metakernel directory at `{server_url}{MISSION}/kernels/mk/`. Most NASA missions on NAIF do **not** have one: their operational folders hold individual per-type kernels (`ck/`, `fk/`, `lsk/`, `pck/`, `sclk/`, `spk/`) and no `.tm` file. Their curated metakernels are in NAIF's PDS archive instead, under `pub/naif/pds/` (`extras/mk/` in a PDS3 volume, `spice_kernels/mk/` in a PDS4 bundle).
 
-- 8 missions with `kernels/mk/` (mostly ESA-mirror entries — BEPICOLOMBO, EXOMARS2016, JUICE, LADEE, MEX, ROSETTA, SMART1, VEX)
-- 68 missions with no `mk/` subdirectory anywhere on NAIF
-- 0 missions using alternative templates like `spice_kernels/mk/`, `data/spice/mk/`, etc.
+The bundled registry points at those archive folders for 32 missions, so `skd browse <mission>` works for them without any setup: ARTEMIS2, CASSINI, CLEMENTINE, CLPS, DART, DAWN, DEEPIMPACT, DS1, EPOXI, GRAIL, HAYABUSA, HYB2, INSIGHT, JUNO, LRO, LUCY, M01 (Mars Odyssey), MARS2020, MAVEN, MER1, MER2, MESSENGER, MGS, MRO, MSL, NEAR, NEWHORIZONS, ORX, PSYCHE, SDU, VCO (Akatsuki), VIKING. Akatsuki, Hayabusa2, Artemis II, CLPS, EPOXI and the two MER rovers are not in NAIF's top-level mission list at all; the registry is how skd finds them. Archived metakernels cover the archived span of a mission; a mission still flying may have newer kernels on NAIF than any archived metakernel loads.
 
-When the default path 404s, you have two productive options:
+For any other mission, you have two options:
 
-1. **Manual override** — pass `--mk-dir-url <URL>` to `mission add`. The URL is HEAD-checked but otherwise used as-is. Use this when you've found the metakernel directory yourself — typically on a PDS node such as `pds-imaging.jpl.nasa.gov` or `pds-smallbodies.astro.umd.edu`.
-2. **planetarypy** — the [planetarypy](https://github.com/michaelaye/planetarypy) library covers both remaining cases without spice-kernel-db. `plp spice fetch <mission> --start <date> --stop <date>` builds a metakernel for a date range from the mission's PDS SPICE archive, and `plp spice spk <mission>` downloads a live mission's current trajectory from NAIF's operational server (planetarypy 0.84 or newer). Automatic support for missions without `mk/` is tracked in [issue #2](https://github.com/michaelaye/spice-kernel-db/issues/2).
+1. **Manual override**: pass `--mk-dir-url <URL>` to `mission add`. The URL is HEAD-checked but otherwise used as-is.
+2. **planetarypy**: the [planetarypy](https://github.com/michaelaye/planetarypy) library covers missions with no metakernel at all. `plp spice fetch <mission> --start <date> --stop <date>` builds a metakernel for a date range from the mission's PDS SPICE archive, and `plp spice spk <mission>` downloads a live mission's current trajectory from NAIF's operational server (planetarypy 0.84 or newer). Automatic support for missions without any metakernel is tracked in [issue #2](https://github.com/michaelaye/spice-kernel-db/issues/2).
 
 The curated `mission_registry.toml` exists as an extension point: if you confirm a working metakernel directory (anywhere on the web), please open a PR adding an entry so other users benefit:
 
@@ -277,6 +275,8 @@ candidates = [
 ```
 
 Registry entries can use absolute URLs (PDS nodes, mission websites) — the `{server}`/`{m}` placeholders are convenient but not required.
+
+Add `server = "NASA"` (a label from `SPICE_SERVERS`) when no server lists the mission at its top level; `browse` and `mission add` then find it by the table key, ignoring case. Give one candidate when the mission also has a working `kernels/mk/`, never both: two answering directories make `mission add` stop and ask.
 
 ## `Error: No such option: --miss`
 
