@@ -397,7 +397,14 @@ def _servers_hosting(name: str) -> dict[str, str]:
 
     with ThreadPoolExecutor(max_workers=len(urls)) as pool:
         found = list(pool.map(_listed_as, urls))
-    return {url: listed for url, listed in zip(urls, found) if listed}
+    hosting = {url: listed for url, listed in zip(urls, found) if listed}
+    if not hosting:
+        # A mission archived only in a PDS bundle (VCO) is listed by no
+        # server; the registry names the server that holds the bundle (#62).
+        known = registry.registry_only_mission(name)
+        if known and known[1] in SPICE_SERVERS:
+            hosting = {SPICE_SERVERS[known[1]]: known[0]}
+    return hosting
 
 
 def _find_mk_dirs(name: str, server_url: str) -> list[str]:

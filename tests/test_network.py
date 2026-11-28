@@ -152,3 +152,16 @@ class TestEsaHandshakeIsWithinOurTimeout:
             f"ESA did not answer within PROBE_TIMEOUT={PROBE_TIMEOUT}s "
             f"({p.detail}); re-measure before raising it"
         )
+
+
+def test_every_bundled_registry_candidate_answers():
+    """Archive paths move; this catches a registry entry that went stale (#62)."""
+    from spice_kernel_db import registry as reg
+    from spice_kernel_db.remote import probe_mk_candidates
+    reg.load_registry.cache_clear()
+    absolute = [
+        url for entry in reg.load_registry().values()
+        for url in entry.candidates if "{" not in url
+    ]
+    assert absolute, "the bundled registry has no absolute candidates to probe"
+    assert probe_mk_candidates(absolute) == absolute

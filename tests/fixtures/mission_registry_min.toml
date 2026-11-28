@@ -1,6 +1,7 @@
-# Minimal registry fixture for unit tests. Two entries:
+# Minimal registry fixture for unit tests. Three entries:
 # - LRO: two candidates (registry priority order)
 # - MSL: one candidate
+# - VCO: registry-only, with a server label
 
 [LRO]
 candidates = [
@@ -11,4 +12,11 @@ candidates = [
 [MSL]
 candidates = [
   "{server}{m}/kernels/mk/former_versions/",
+]
+
+# A mission found only through the registry (metakernels in a PDS bundle).
+[VCO]
+server = "NASA"
+candidates = [
+  "https://example.org/pds4/vco/vco_spice/spice_kernels/mk/",
 ]

@@ -1381,6 +1381,38 @@ class TestRegistry:
             entries["NEW_MISSION"] = fixture_registry.MissionEntry()
 
 
+    def test_registry_only_mission_ignores_case(self, fixture_registry):
+        assert fixture_registry.registry_only_mission("vco") == ("VCO", "NASA")
+
+    def test_entry_without_server_is_not_registry_only(self, fixture_registry):
+        """LRO is listed by NAIF itself; its registry entry only adds paths."""
+        assert fixture_registry.registry_only_mission("LRO") is None
+
+    def test_bundled_server_labels_are_known_servers(self):
+        """A typo in a `server` field would make the mission unfindable."""
+        from spice_kernel_db import registry as reg
+        from spice_kernel_db.remote import SPICE_SERVERS
+        reg.load_registry.cache_clear()
+        labels = {e.server for e in reg.load_registry().values() if e.server}
+        assert labels <= set(SPICE_SERVERS)
+
+    def test_unlisted_mission_is_found_through_the_registry(self, fixture_registry):
+        """No server lists VCO at its top level; the registry names NAIF (#62)."""
+        from unittest.mock import patch
+        from spice_kernel_db.cli.configure import _servers_hosting
+        from spice_kernel_db.remote import SPICE_SERVERS
+        with patch("spice_kernel_db.cli.configure.list_remote_missions", return_value=["JUICE"]):
+            assert _servers_hosting("vco") == {SPICE_SERVERS["NASA"]: "VCO"}
+
+    def test_listed_mission_does_not_consult_the_registry(self, fixture_registry):
+        from unittest.mock import patch
+        from spice_kernel_db.cli.configure import _servers_hosting
+        from spice_kernel_db.remote import SPICE_SERVERS
+        with patch("spice_kernel_db.cli.configure.list_remote_missions", return_value=["VCO"]):
+            hosting = _servers_hosting("VCO")
+        # Every server answered with its own listing, so every server is kept.
+        assert len(hosting) == len(SPICE_SERVERS)
+
 class TestLocationKind:
     """`aliases` on-disk listing distinguishes real files from symlinks."""
 

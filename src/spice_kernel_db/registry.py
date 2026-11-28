@@ -21,6 +21,9 @@ _REGISTRY_RESOURCE = "mission_registry.toml"
 @dataclass(frozen=True)
 class MissionEntry:
     candidates: tuple[str, ...] = ()
+    # Label from SPICE_SERVERS for a mission that no server lists at its top
+    # level (its metakernels live in a PDS archive bundle). None otherwise.
+    server: str | None = None
 
 
 def _parse_registry(path: Path) -> Mapping[str, MissionEntry]:
@@ -29,6 +32,7 @@ def _parse_registry(path: Path) -> Mapping[str, MissionEntry]:
     parsed = {
         name: MissionEntry(
             candidates=tuple(entry.get("candidates", [])),
+            server=entry.get("server"),
         )
         for name, entry in data.items()
         if isinstance(entry, dict)
@@ -67,3 +71,16 @@ def registry_candidates(mission: str, server_url: str) -> list[str]:
             seen.add(url)
             out.append(url)
     return out
+
+
+def registry_only_mission(name: str) -> tuple[str, str] | None:
+    """Return ``(mission, server_label)`` for a mission found only through the registry.
+
+    The match on *name* ignores case. Only entries with a ``server`` field count:
+    they are missions such as VCO whose metakernels sit in a PDS archive bundle,
+    so no server lists them at its top level. Returns None otherwise.
+    """
+    for mission, entry in load_registry().items():
+        if entry.server and mission.lower() == name.lower():
+            return mission, entry.server
+    return None

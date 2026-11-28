@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Akatsuki (`VCO`) and Hayabusa2 (`HYB2`) can be browsed and downloaded (#62).
+  Their metakernels exist only in NAIF's PDS4 archive bundles, so no server
+  lists them; `mission_registry.toml` now records where they are, and a new
+  `server` field on an entry lets `skd browse vco` and `skd mission add VCO`
+  find such a mission by name. The JAXA DARTS server holds only older copies
+  of the same bundles, so it is not added as a server.
+
 ## [0.31.0] - 2026-11-28
 
 ### Added

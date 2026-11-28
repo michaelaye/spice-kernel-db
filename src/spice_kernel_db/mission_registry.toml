@@ -20,3 +20,25 @@
 #
 # Contributions welcome — please verify the path returns HTTP 200 before
 # submitting a PR. See docs/troubleshooting.qmd.
+#
+# A `server` field (a label from SPICE_SERVERS) marks a mission that no server
+# lists at its top level, because its metakernels exist only inside a PDS
+# archive bundle. `mission add <name>` and `browse <name>` then find it here.
+# Give one candidate per such mission: the newest bundle.
+
+# Akatsuki (Venus Climate Orbiter). NAIF's PDS4 bundle holds vco_pds4_v01..v09.
+# Older copies: NAIF PDS3 pds/data/vco-v-spice-6-v1.0/vcosp_1000/extras/mk/ and
+# JAXA DARTS https://data.darts.isas.jaxa.jp/pub/pds3/vco-v-spice-6-v1.0/ (v01..v05).
+[VCO]
+server = "NASA"
+candidates = [
+  "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/vco/vco_spice/spice_kernels/mk/",
+]
+
+# Hayabusa2. NAIF's PDS4 bundle holds 22 metakernels (per year, per instrument).
+# JAXA DARTS has an older 2020 bundle with three: pub/hayabusa2/old/2020/spice_bundle/.
+[HYB2]
+server = "NASA"
+candidates = [
+  "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/hyb2/hyb2_spice/spice_kernels/mk/",
+]
