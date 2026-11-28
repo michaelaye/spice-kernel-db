@@ -63,6 +63,42 @@ class TestResolveKernelUrls:
         assert urls[0] == "https://naif.jpl.nasa.gov/pub/naif/JUICE/kernels/lsk/naif0012.tls"
         assert urls[1] == "https://naif.jpl.nasa.gov/pub/naif/JUICE/kernels/spk/de432s.bsp"
 
+    @pytest.mark.parametrize("extras, data", [("extras/mk", "data"), ("EXTRAS/MK", "DATA")])
+    def test_pds3_volume_resolves_against_the_volume_root(self, extras, data):
+        """NAIF's and ESA's PDS3 volumes write './data' for the volume root (#62)."""
+        text = textwrap.dedent(f"""\
+            KPL/MK
+
+            \\begindata
+
+              PATH_VALUES  = ( './{data}' )
+              PATH_SYMBOLS = ( 'KERNELS' )
+              KERNELS_TO_LOAD = ( '$KERNELS/lsk/naif0012.tls' )
+
+            \\begintext
+        """)
+        volume = "https://naif.jpl.nasa.gov/pub/naif/pds/data/co-s_j_e_v-spice-6-v1.0/cosp_1000/"
+        mk_url = f"{volume}{extras}/cas_2017_v05.tm"
+        urls = resolve_kernel_urls(mk_url, parse_metakernel_text(text, mk_url))
+        assert urls == [f"{volume}{data}/lsk/naif0012.tls"]
+
+    def test_pds4_bundle_resolves_against_the_mk_directory(self):
+        text = textwrap.dedent("""\
+            KPL/MK
+
+            \\begindata
+
+              PATH_VALUES  = ( '..' )
+              PATH_SYMBOLS = ( 'KERNELS' )
+              KERNELS_TO_LOAD = ( '$KERNELS/lsk/naif0012.tls' )
+
+            \\begintext
+        """)
+        bundle = "https://naif.jpl.nasa.gov/pub/naif/pds/pds4/vco/vco_spice/spice_kernels/"
+        mk_url = bundle + "mk/vco_pds4_v09.tm"
+        urls = resolve_kernel_urls(mk_url, parse_metakernel_text(text, mk_url))
+        assert urls == [bundle + "lsk/naif0012.tls"]
+
     def test_multiple_path_symbols(self):
         text = textwrap.dedent("""\
             KPL/MK

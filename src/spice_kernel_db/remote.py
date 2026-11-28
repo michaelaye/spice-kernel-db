@@ -400,6 +400,10 @@ def resolve_kernel_urls(
         PATH_SYMBOLS = ('KERNELS')
         entry = '$KERNELS/lsk/naif0012.tls'
         → "https://naif.jpl.nasa.gov/.../kernels/lsk/naif0012.tls"
+
+    A metakernel in a PDS3 volume's ``extras/mk/`` (any case) resolves its
+    PATH_VALUES against the volume root instead: ``'./data'`` in
+    ``.../cosp_1000/extras/mk/cas_2017_v05.tm`` gives ``.../cosp_1000/data/``.
     """
     # Base directory of the metakernel URL
     if not mk_url.endswith("/"):
@@ -407,11 +411,18 @@ def resolve_kernel_urls(
     else:
         mk_dir = mk_url
 
+    # A PDS3 archive volume keeps its metakernels in extras/mk/ and writes
+    # PATH_VALUES relative to the volume root ('./data'), where its readme
+    # tells the user to start. Every other layout, PDS4 bundles included
+    # ('..'), is relative to the metakernel's own directory.
+    base_dir = mk_dir
+    if mk_dir.lower().endswith("/extras/mk/"):
+        base_dir = mk_dir[: -len("extras/mk/")]
+
     # Build symbol → resolved URL base mapping
     symbol_urls: dict[str, str] = {}
     for sym, val in zip(parsed.path_symbols, parsed.path_values):
-        # Resolve PATH_VALUE (e.g. '..') relative to mk directory
-        resolved = urljoin(mk_dir, val)
+        resolved = urljoin(base_dir, val)
         if not resolved.endswith("/"):
             resolved += "/"
         symbol_urls[sym] = resolved
