@@ -26,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Kernels of a metakernel in a PDS3 archive volume (`extras/mk/`) resolve
   against the volume root, as the volume's `PATH_VALUES = ( './data' )`
   intends. They used to resolve inside `extras/mk/`, so no kernel was found.
+- The `.tm` that `get` writes for such a PDS3 metakernel points its symbols at
+  the mission folder, where the kernels are stored. It pointed at `mk/data`,
+  so SPICE could not load it.
 
 ## [0.31.0] - 2026-11-28
 

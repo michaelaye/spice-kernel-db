@@ -1979,3 +1979,32 @@ class TestGetArchivedSnapshot:
             self._run(db, [], archived=None, yes=True)
         assert mk.exists()
         db.close()
+
+
+class TestPds3LocalPathValues:
+    """A fetched PDS3 metakernel's symbols point at the mission folder."""
+
+    MK = textwrap.dedent("""\
+        KPL/MK
+        \\begindata
+          PATH_VALUES  = ( './data' )
+          PATH_SYMBOLS = ( 'KERNELS' )
+          KERNELS_TO_LOAD = ( '$KERNELS/spk/de403s.bsp' )
+        \\begintext
+    """)
+
+    def test_pds3_metakernel_points_at_the_mission_folder(self, tmp_path):
+        """'./data' in a PDS3 volume's extras/mk/ must point where the kernels are."""
+        db = KernelDB(tmp_path / "test.duckdb")
+        dl = tmp_path / "kernels"
+        mk_url = ("https://naif.jpl.nasa.gov/pub/naif/pds/data/hay-a-spice-6-v1.0/"
+                  "haysp_1000/extras/mk/hayabusa_v01.tm")
+        with patch("spice_kernel_db.db._fetch_metakernel", return_value=(self.MK, mk_url)), \
+             patch("spice_kernel_db.db.query_remote_sizes",
+                   side_effect=lambda urls, **k: {u: 7 for u in urls}), \
+             patch("spice_kernel_db.db.download_kernels_parallel",
+                   side_effect=TestGetMetakernel._mock_download_kernels_parallel):
+            db.get_metakernel(mk_url, download_dir=dl, mission="HAYABUSA", yes=True)
+        written = parse_metakernel(dl / "HAYABUSA" / "mk" / "hayabusa_v01.tm")
+        assert written.path_values == [str((dl / "HAYABUSA").resolve())]
+        db.close()

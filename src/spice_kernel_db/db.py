@@ -3163,13 +3163,14 @@ class KernelDB:
         mk_dest = (download_dir / mission / "mk" / (ARCHIVE_DIR if is_archive_url(final_url) else "")
                    / mk_filename)
 
-        # Resolve each PATH_VALUE relative to the mk/ directory and make absolute
+        # Every kernel is stored at <download_dir>/<mission>/<entry without its
+        # $SYMBOL>, so every symbol points at the mission folder. Resolving the
+        # remote value against mk/ instead gave mk/data for a PDS3 volume's
+        # './data', where no kernel is.
         # Validate that resolved paths stay within download_dir (Issue 1)
         mk_dir = mk_dest.parent
         _validate_path_values(parsed.path_values, mk_dir, download_dir)
-        abs_path_values = [
-            str((mk_dir / v).resolve()) for v in parsed.path_values
-        ]
+        abs_path_values = [str((download_dir / mission).resolve())] * len(parsed.path_values)
         # Snapshot prior state so we can roll back cleanly if the user
         # declines the kernel download. Without this, declining left a
         # registry row + indexed entries + on-disk .tm but no kernels,
