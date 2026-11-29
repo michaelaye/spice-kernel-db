@@ -98,6 +98,21 @@ def _no_network(request):
         socket.socket.connect_ex = _REAL_CONNECT_EX
 
 
+@pytest.fixture(autouse=True)
+def _no_generic_kernel_list(request):
+    """NAIF's generic kernel list is empty unless a test supplies one.
+
+    Every size mismatch asks whether the name is a NAIF generic kernel, which would read
+    NAIF's folder listings from the network. Tests that need generic names patch
+    ``spice_kernel_db.db.generic_kernel_folders`` themselves; the inner patch wins.
+    """
+    if request.node.get_closest_marker("network"):
+        yield
+        return
+    with patch("spice_kernel_db.db.generic_kernel_folders", return_value={}):
+        yield
+
+
 @pytest.fixture
 def remote_sizes():
     """Patch query_remote_sizes with deterministic sizes.

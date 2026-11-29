@@ -12,6 +12,8 @@ import urllib.error
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 import pytest
+
+from spice_kernel_db.remote import GENERIC_KERNELS_URL
 from rich.console import Console
 from yarl import URL
 from spice_kernel_db import KernelDB, parse_metakernel
@@ -1696,6 +1698,35 @@ class TestVerifyAgainstServer:
         assert len(bad) == 1
         assert "133,802" in bad[0]["detail"] and "131,226" in bad[0]["detail"]
 
+    def _verify_generic(self, tmp_path, naif_size):
+        """naif0012.tls, 5000 bytes here, 5300 on the mission server (an archive label)."""
+        db, mk = self._setup(tmp_path, {"naif0012.tls": 5000})
+        naif_url = GENERIC_KERNELS_URL + "lsk/naif0012.tls"
+
+        def sizes(urls, **k):
+            return {u: naif_size if u == naif_url else 5300 for u in urls}
+
+        try:
+            with patch("spice_kernel_db.remote.fetch_metakernel",
+                       return_value=self._remote_mk(["naif0012.tls"])), \
+                 patch("spice_kernel_db.remote.query_remote_sizes", side_effect=sizes), \
+                 patch("spice_kernel_db.db.query_remote_sizes", side_effect=sizes), \
+                 patch("spice_kernel_db.db.generic_kernel_folders",
+                       return_value={"naif0012.tls": "lsk"}):
+                return db.verify_against_server(str(mk), mission="JUICE")
+        finally:
+            db.close()
+
+    def test_generic_kernel_equal_to_naifs_original_is_ok(self, tmp_path):
+        r = self._verify_generic(tmp_path, naif_size=5000)
+        assert r["bad"] == 0 and r["ok"] == 1
+        assert "NAIF's original" in r["entries"][0]["detail"]
+
+    def test_generic_kernel_equal_to_neither_is_a_mismatch(self, tmp_path):
+        r = self._verify_generic(tmp_path, naif_size=5100)
+        assert r["bad"] == 1
+        assert r["entries"][0]["status"] == "SIZE_MISMATCH"
+
     def test_matching_size_is_ok(self, tmp_path):
         db, mk = self._setup(tmp_path, {"naif0012.tls": 5000})
         try:
@@ -2003,12 +2034,17 @@ class TestSharedKernels:
         db.scan_directory(dl / "HAYABUSA", mission="HAYABUSA")
         return db, dl, owned
 
-    def _get(self, db, dl, remote_size, generic=(), dry_run=False):
+    def _get(self, db, dl, remote_size, generic=(), dry_run=False, naif_size=None):
+        """*remote_size* is the mission's copy; *naif_size* NAIF's original of a generic name."""
         mk_url = "https://naif.jpl.nasa.gov/pub/naif/NEAR/kernels/mk/near.tm"
+
+        def sizes(urls, **k):
+            return {u: naif_size if u.startswith(GENERIC_KERNELS_URL) else remote_size
+                    for u in urls}
+
         with patch("spice_kernel_db.db._fetch_metakernel", return_value=(self.MK, mk_url)), \
              patch("spice_kernel_db.db.generic_kernel_folders", return_value=dict(generic)), \
-             patch("spice_kernel_db.db.query_remote_sizes",
-                   side_effect=lambda urls, **k: {u: remote_size for u in urls}), \
+             patch("spice_kernel_db.db.query_remote_sizes", side_effect=sizes), \
              patch("spice_kernel_db.db.download_kernels_parallel",
                    side_effect=TestGetMetakernel._mock_download_kernels_parallel):
             return db.get_metakernel(mk_url, download_dir=dl, mission="NEAR", yes=True,
@@ -2068,11 +2104,29 @@ class TestSharedKernels:
         assert "downloading it" not in caplog.text
         db.close()
 
+    def test_a_generic_kernel_matching_neither_size_is_downloaded(self, tmp_path):
+        """A truncated or swapped generic kernel is not trusted on its name alone."""
+        db, dl, owned = self._setup(tmp_path)
+        result = self._get(db, dl, remote_size=owned.stat().st_size + 2048,
+                           generic={"de403s.bsp": "spk/planets/a_old_versions"},
+                           naif_size=owned.stat().st_size + 1)
+        assert result["found"] == [] and result["missing"] == [0]
+        db.close()
+
+    def test_a_generic_kernel_is_downloaded_when_naif_gives_no_size(self, tmp_path):
+        db, dl, owned = self._setup(tmp_path)
+        result = self._get(db, dl, remote_size=owned.stat().st_size + 2048,
+                           generic={"de403s.bsp": "spk/planets/a_old_versions"},
+                           naif_size=None)
+        assert result["missing"] == [0]
+        db.close()
+
     def test_a_generic_kernel_of_another_size_is_reused(self, tmp_path):
         """Archives add a label to NAIF's generic kernels; the local copy serves both."""
         db, dl, owned = self._setup(tmp_path)
         result = self._get(db, dl, remote_size=owned.stat().st_size + 2048,
-                           generic={"de403s.bsp": "spk/planets"})
+                           generic={"de403s.bsp": "spk/planets/a_old_versions"},
+                           naif_size=owned.stat().st_size)
         assert result["found"] == [0] and result["missing"] == []
         home = dl / "generic_kernels" / "spk" / "planets" / "de403s.bsp"
         assert home.is_file() and not home.is_symlink()

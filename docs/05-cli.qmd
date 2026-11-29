@@ -459,7 +459,7 @@ skd check [metakernel] [--remote] [--hash] [--spice] [--json] [--mission NAME]
 | Option | Description |
 |--------|-------------|
 | `metakernel` | Any form in [Naming a metakernel](#naming-a-metakernel). **Omit to pick from the tracked metakernels** at a terminal. |
-| `--remote` | Also compare each kernel's size with the server, one HEAD per kernel. The only network check. |
+| `--remote` | Also compare each kernel's size with the server, one HEAD per kernel. The only network check. A NAIF generic kernel that differs only by an archive label counts as matching when it is the size of NAIF's original ([how skd decides](03-usage.qmd#how-skd-decides-to-reuse-or-download-a-kernel)). |
 | `--hash` | Compare SHA-256 against the database, and with `--remote` against the server (downloads each kernel, slow). |
 | `--spice` | With `--remote`, `furnsh` each local kernel and report what SPICE cannot read (requires spiceypy). |
 | `--json` | The three verdicts and their evidence as JSON, nothing else on stdout. |

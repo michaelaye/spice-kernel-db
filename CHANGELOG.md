@@ -46,6 +46,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A NAIF generic kernel of another size than the mission's copy is reused only
+  when it is exactly the size of NAIF's original on `generic_kernels`; a
+  truncated or swapped copy is downloaded again instead of being trusted on its
+  name. `check --remote` now uses the same rule, so it no longer reports a
+  generic kernel that differs only by an archive label. The guide has a table of
+  when skd reuses and when it downloads (`03-usage.qmd`).
+
 - `update` without `--execute` no longer says "downloading it" for a kernel
   whose local size differs from the server's; a dry run says it would be
   downloaded.

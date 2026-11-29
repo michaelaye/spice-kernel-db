@@ -48,6 +48,7 @@ from spice_kernel_db.parser import (
 )
 from spice_kernel_db.remote import (
     generic_kernel_folders,
+    generic_kernel_url,
     ARCHIVE_DIR,
     SPICE_SERVERS,
     archive_url,
@@ -2183,6 +2184,11 @@ class KernelDB:
             locals_[fname] = local
 
         sizes = query_remote_sizes(sorted(urls_by_name.values()), console=self.console)
+        verdicts = self._size_verdicts([
+            (fname, Path(local).stat().st_size, sizes.get(urls_by_name[fname]))
+            for fname, local in locals_.items()
+            if fname in urls_by_name and local and Path(local).is_file()
+        ])
         entries: list[dict] = []
         ok = bad = unchecked = 0
         size_matched: list[tuple[str, str, str]] = []
@@ -2208,6 +2214,14 @@ class KernelDB:
                 unchecked += 1
                 continue
             local_size = Path(local).stat().st_size
+            if verdicts.get(fname) == "generic":
+                entries.append({
+                    "filename": fname, "status": "ok",
+                    "detail": f"NAIF's original generic kernel ({local_size:,} bytes); the "
+                              f"server's copy ({remote_size:,} bytes) adds an archive label",
+                })
+                ok += 1
+                continue
             if local_size != remote_size:
                 entries.append({
                     "filename": fname, "status": "SIZE_MISMATCH",
@@ -3018,6 +3032,43 @@ class KernelDB:
             self._generic_cache = generic_kernel_folders()
         return self._generic_cache
 
+    def _size_verdicts(
+        self, items: list[tuple[str, int, int | None]],
+    ) -> dict[str, str]:
+        """Judge each local kernel's size against the server's: one rule for get, update, check.
+
+        *items* holds ``(filename, local size, server size)``. The verdict per filename:
+
+        - ``"ok"``: the sizes are equal.
+        - ``"unknown"``: the server gave no size, so nothing was compared.
+        - ``"generic"``: the sizes differ, but the name is a NAIF generic kernel and the local
+          copy is exactly the size of NAIF's original. Mission archives add a label to the
+          comments of these files, so the bytes differ while the data is the same (#32); the
+          local copy is reused.
+        - ``"mismatch"``: the sizes differ otherwise, including a generic kernel whose local copy
+          matches neither the mission's size nor NAIF's, or whose original could not be asked.
+          The local copy is damaged or another kernel, and must not be reused.
+        """
+        verdicts: dict[str, str] = {}
+        to_ask: dict[str, str] = {}  # filename -> NAIF original URL
+        for fname, local_size, remote_size in items:
+            if remote_size is None:
+                verdicts[fname] = "unknown"
+            elif local_size == remote_size:
+                verdicts[fname] = "ok"
+            else:
+                verdicts[fname] = "mismatch"
+                folder = self._generic_folders().get(fname.lower())
+                if folder:
+                    to_ask[fname] = generic_kernel_url(fname, folder)
+        if to_ask:
+            naif_sizes = query_remote_sizes(sorted(set(to_ask.values())))
+            local_sizes = {fname: local_size for fname, local_size, _ in items}
+            for fname, url in to_ask.items():
+                if naif_sizes.get(url) == local_sizes[fname]:
+                    verdicts[fname] = "generic"
+        return verdicts
+
     def _move_to_shared(
         self, real: Path, sha256: str, filename: str, download_dir: Path, mission: str,
     ) -> Path:
@@ -3039,7 +3090,7 @@ class KernelDB:
         naif_folder = self._generic_folders().get(filename.lower())
         if naif_folder:
             home = GENERIC_DIR
-            dest = root / GENERIC_DIR / naif_folder / filename
+            dest = root / GENERIC_DIR / naif_folder.removesuffix("/a_old_versions") / filename
         else:
             row = self.con.execute(
                 "SELECT kernel_type FROM kernels WHERE sha256 = ?", [sha256],
@@ -3354,20 +3405,26 @@ class KernelDB:
             # differs from the server's is downloaded instead of linked. NAIF's generic
             # kernels are the exception: archives add a label to their comments, so the
             # sizes differ while the data is the same, and the local copy is reused.
-            for i in list(found_indices):
-                remote_size = sizes.get(kernel_urls[i])
+            found_at: dict[int, tuple[str, int]] = {}
+            for i in found_indices:
                 local, _ = self.resolve_kernel(filenames[i], preferred_mission=mission)
-                if remote_size is not None and local and Path(local).stat().st_size != remote_size:
-                    if filenames[i].lower() in self._generic_folders():
-                        logger.info(
-                            "%s: reusing the local copy of this NAIF generic kernel "
-                            "(%d bytes; the mission's copy is %d).",
-                            filenames[i], Path(local).stat().st_size, remote_size,
-                        )
-                        continue
+                found_at[i] = (local, Path(local).stat().st_size)
+            verdicts = self._size_verdicts([
+                (filenames[i], found_at[i][1], sizes.get(kernel_urls[i])) for i in found_indices
+            ])
+            for i in list(found_indices):
+                local, local_size = found_at[i]
+                verdict = verdicts[filenames[i]]
+                if verdict == "generic":
+                    logger.info(
+                        "%s: reusing the local copy of this NAIF generic kernel, which is "
+                        "NAIF's original (%d bytes; the mission's copy is %d).",
+                        filenames[i], local_size, sizes.get(kernel_urls[i]),
+                    )
+                elif verdict == "mismatch":
                     logger.warning(
                         "%s: the copy at %s is %d bytes, the server's is %d; %s.",
-                        filenames[i], local, Path(local).stat().st_size, remote_size,
+                        filenames[i], local, local_size, sizes.get(kernel_urls[i]),
                         "it would be downloaded" if dry_run else "downloading it",
                     )
                     found_indices.remove(i)

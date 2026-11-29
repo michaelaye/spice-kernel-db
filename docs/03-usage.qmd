@@ -349,6 +349,23 @@ db.get_metakernel(
 
 The one-call form is `get(url, yes=True)` from `spice_kernel_db`.
 
+### How skd decides to reuse or download a kernel
+
+`get` and `update` reuse a kernel already on disk only when it is the file the server has. A matching name alone is not enough. `check --remote` judges sizes by the same rule, so the two never disagree.
+
+| Situation | `get` / `update` | `check --remote` |
+|:---|:---|:---|
+| No local file of that name | download | MISSING_LOCAL (bad) |
+| Local size equals the server's | reuse | ok (`--hash` also compares content) |
+| Sizes differ, name is a NAIF generic kernel, local size equals NAIF's original | reuse | ok |
+| Sizes differ, any other case | warn, download the server's copy | SIZE_MISMATCH (bad) |
+| Server reports no size | reuse, unchecked | NO_REMOTE (unchecked) |
+| `--force`, or the mission has dedup off | download everything | – |
+
+NAIF's generic kernels (`naif0012.tls`, `pck00010.tpc`, `de403s.bsp`, ...) get the third row because mission archives add a label to their comments: the bytes differ from NAIF's original while the data SPICE loads is the same. skd asks NAIF's `generic_kernels` server for the original's size. A local copy of neither size is truncated or another kernel, and is replaced. If NAIF cannot be reached, nothing is trusted on its name, and the mission's copy is downloaded.
+
+Plain `skd check` never contacts a server. It finds missing files, broken links and paths, and damage since a kernel was recorded, but not a file that was wrong when it was downloaded. Use `check --remote` for that, or `update`, which compares every tracked metakernel.
+
 ## Listing tracked metakernels
 
 ### List all fetched metakernels

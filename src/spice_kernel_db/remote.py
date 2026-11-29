@@ -120,13 +120,14 @@ _FILE_ENTRY_RE = re.compile(r'<a href="([^"/?]+)">')
 def generic_kernel_folders() -> dict[str, str]:
     """Map each file name in NAIF's generic kernel folders, lower-cased, to its folder.
 
-    The folder is the one below :data:`GENERIC_KERNELS_URL` without ``a_old_versions/``, so
-    ``naif0008.tls`` maps to ``"lsk"`` and ``de403s.bsp`` to ``"spk/planets"``.
+    The folder is the one below :data:`GENERIC_KERNELS_URL` that lists the file, so
+    ``naif0012.tls`` maps to ``"lsk"``, ``naif0008.tls`` to ``"lsk/a_old_versions"`` and
+    ``de403s.bsp`` to ``"spk/planets/a_old_versions"``; :func:`generic_kernel_url` joins the two.
 
     A mission's archive often carries a copy of such a file with a label added to its
     comments, so the bytes differ while the data SPICE loads is the same (#32). skd reuses a
-    local copy of a file of that name instead of downloading the mission's copy. A folder that
-    cannot be read is skipped, so a network failure means fewer reused names, never wrong ones.
+    local copy of that name when its size equals NAIF's original. A folder that cannot be read
+    is skipped, so a network failure means fewer reused names, never wrong ones.
     """
     folders: dict[str, str] = {}
     for folder in GENERIC_KERNEL_DIRS:
@@ -137,10 +138,14 @@ def generic_kernel_folders() -> dict[str, str]:
                 html = resp.read().decode("utf-8", errors="replace")
         except OSError:
             continue
-        home = folder.removesuffix("a_old_versions/").rstrip("/")
         for m in _FILE_ENTRY_RE.finditer(html):
-            folders.setdefault(m.group(1).lower(), home)
+            folders.setdefault(m.group(1).lower(), folder.rstrip("/"))
     return folders
+
+
+def generic_kernel_url(name: str, folder: str) -> str:
+    """URL of NAIF's original of the generic kernel *name* listed in *folder*."""
+    return f"{GENERIC_KERNELS_URL}{folder}/{name.lower()}"
 
 
 ARCHIVE_DIR = "former_versions"
