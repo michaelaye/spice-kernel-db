@@ -121,6 +121,21 @@ def _safe_join(root: Path, relpath: str) -> Path | None:
     return Path(joined)
 
 
+def _link_target(link: Path, target: Path, roots: list[Path]) -> str:
+    """The target to write for a symlink at *link* pointing to *target* (#50).
+
+    Relative when both lie inside the same kernel root, so the link survives the root being
+    synced to a machine where it sits at another path; absolute otherwise.
+    """
+    link_dir = Path(os.path.realpath(link.parent))
+    target = Path(os.path.realpath(target))
+    for root in roots:
+        root = Path(os.path.realpath(root))
+        if link_dir.is_relative_to(root) and target.is_relative_to(root):
+            return os.path.relpath(target, link_dir)
+    return str(target)
+
+
 def _atomic_symlink(target: str | Path, link_path: Path) -> None:
     """Create or replace a symlink at *link_path* atomically (C7).
 
@@ -1082,7 +1097,7 @@ class KernelDB:
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.move(str(p), str(dest))
                 try:
-                    p.symlink_to(dest)
+                    p.symlink_to(_link_target(p, dest, [Path(archive_dir).expanduser()]))
                 except OSError:
                     logger.warning(
                         "Could not create symlink at %s (unsupported OS?)", p,
@@ -2986,7 +3001,9 @@ class KernelDB:
                 # Issue 6: Wrap symlink creation in try/except
                 try:
                     expected.parent.mkdir(parents=True, exist_ok=True)
-                    expected.symlink_to(Path(local).resolve())
+                    expected.symlink_to(_link_target(
+                        expected, Path(local), [download_dir, *self.kernel_roots],
+                    ))
                     n_linked += 1
                 except OSError as e:
                     logger.warning(
@@ -3041,7 +3058,7 @@ class KernelDB:
         else:
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(real), str(dest))
-        real.symlink_to(dest)
+        real.symlink_to(_link_target(real, dest, [root]))
         self.con.execute(
             "DELETE FROM locations WHERE abs_path = ? AND EXISTS "
             "(SELECT 1 FROM locations WHERE abs_path = ?)", [str(real), str(dest)],
@@ -4957,7 +4974,7 @@ class KernelDB:
                     p = Path(rm_path)
                     if p.is_file() and not p.is_symlink():
                         p.unlink()
-                        p.symlink_to(item["keep"])
+                        p.symlink_to(_link_target(p, Path(item["keep"]), self.kernel_roots))
                         self._say(f"  Replaced {rm_path} -> {item['keep']}")
                         # Update DB to note this is now a symlink
                         # (the hash and location are still valid)

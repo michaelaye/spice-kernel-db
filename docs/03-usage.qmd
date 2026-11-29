@@ -55,6 +55,8 @@ kernel_dirs = ["~/Dropbox/spice-kernels"]
 
 After setting up a new machine, rebuild the index with `spice-kernel-db scan`, which scans every configured kernel root (here the Dropbox folder). The `get` command downloads into the shared Dropbox folder, and kernels sync to other machines automatically.
 
+Symlinks that skd writes inside a kernel root (a kernel two missions share, `dedup`, `scan --archive`) use relative targets, such as `../../generic_kernels/lsk/naif0012.tls`. They therefore keep working on a machine where Dropbox sits at another path, for example `/home/you/Dropbox` instead of `/Users/you/Dropbox`. A link to a file in another root, and the link tree `rewrite --link-root` builds for one machine, stay absolute.
+
 ### Adding a second kernel store
 
 A second directory of kernels, such as planetarypy's store, becomes a second kernel root:

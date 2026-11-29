@@ -31,6 +31,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `shared`, which resolves without the cross-mission warning. Files in trees
   you scanned yourself are never moved.
 
+### Changed
+
+- Symlinks skd writes inside one kernel root now have relative targets (#50),
+  so a root synced to another machine, where it sits at another path, keeps
+  working. This covers kernels shared between missions, `dedup` and
+  `scan --archive`. Links across roots and `rewrite --link-root` trees stay
+  absolute. Links written by earlier versions keep their absolute targets.
+
 ### Fixed
 
 - `get` and `update` link a kernel found by name in another mission only when

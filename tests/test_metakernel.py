@@ -2104,3 +2104,51 @@ class TestPds3LocalPathValues:
         written = parse_metakernel(dl / "HAYABUSA" / "mk" / "hayabusa_v01.tm")
         assert written.path_values == [str((dl / "HAYABUSA").resolve())]
         db.close()
+
+
+class TestRelativeLinks:
+    """Links inside one kernel root are relative, so a synced root works anywhere (#50)."""
+
+    def test_get_reuse_writes_a_relative_link_that_survives_moving_the_root(self, tmp_path):
+        db, dl, owned = TestSharedKernels()._setup(tmp_path)
+        TestSharedKernels()._get(db, dl, remote_size=owned.stat().st_size)
+        db.close()
+        link = dl / "NEAR" / "spk" / "de403s.bsp"
+        assert not os.readlink(link).startswith("/")
+        assert not os.readlink(owned).startswith("/")
+        moved = tmp_path / "elsewhere"
+        shutil.move(str(dl), str(moved))
+        assert (moved / "NEAR" / "spk" / "de403s.bsp").read_bytes() == b"planets" * 100
+        assert (moved / "HAYABUSA" / "spk" / "de403s.bsp").read_bytes() == b"planets" * 100
+
+    def test_dedup_inside_one_root_writes_relative_links(self, tmp_path):
+        root = tmp_path / "root"
+        for mission in ("A", "B"):
+            f = root / mission / "lsk" / "naif0012.tls"
+            f.parent.mkdir(parents=True)
+            f.write_bytes(b"leapseconds")
+        db = KernelDB(tmp_path / "d.duckdb", kernel_roots=[root])
+        db.scan_directory(root)
+        db.deduplicate_with_symlinks(dry_run=False)
+        db.close()
+        links = [p for p in root.rglob("naif0012.tls") if p.is_symlink()]
+        assert len(links) == 1 and not os.readlink(links[0]).startswith("/")
+        assert links[0].read_bytes() == b"leapseconds"
+
+    def test_a_link_to_a_second_root_stays_absolute(self, tmp_path):
+        from spice_kernel_db.db import _link_target
+        one, two = tmp_path / "one", tmp_path / "two"
+        target = two / "A" / "k.bsp"
+        target.parent.mkdir(parents=True)
+        target.touch()
+        link = one / "B" / "k.bsp"
+        link.parent.mkdir(parents=True)
+        assert _link_target(link, target, [one, two]) == os.path.realpath(target)
+        assert _link_target(link, one / "A" / "k.bsp", [one, two]) == os.path.join("..", "A", "k.bsp")
+
+    def test_clean_keeps_a_healthy_relative_link(self, tmp_path):
+        db, dl, owned = TestSharedKernels()._setup(tmp_path)
+        TestSharedKernels()._get(db, dl, remote_size=owned.stat().st_size)
+        with patch.object(KernelDB, "kernel_roots", new=[dl]):
+            assert db.prune_orphan_symlinks(dry_run=True) == []
+        db.close()
