@@ -2003,7 +2003,7 @@ class TestSharedKernels:
         db.scan_directory(dl / "HAYABUSA", mission="HAYABUSA")
         return db, dl, owned
 
-    def _get(self, db, dl, remote_size, generic=()):
+    def _get(self, db, dl, remote_size, generic=(), dry_run=False):
         mk_url = "https://naif.jpl.nasa.gov/pub/naif/NEAR/kernels/mk/near.tm"
         with patch("spice_kernel_db.db._fetch_metakernel", return_value=(self.MK, mk_url)), \
              patch("spice_kernel_db.db.generic_kernel_folders", return_value=dict(generic)), \
@@ -2011,7 +2011,8 @@ class TestSharedKernels:
                    side_effect=lambda urls, **k: {u: remote_size for u in urls}), \
              patch("spice_kernel_db.db.download_kernels_parallel",
                    side_effect=TestGetMetakernel._mock_download_kernels_parallel):
-            return db.get_metakernel(mk_url, download_dir=dl, mission="NEAR", yes=True)
+            return db.get_metakernel(mk_url, download_dir=dl, mission="NEAR", yes=True,
+                                     dry_run=dry_run)
 
     def test_second_mission_moves_the_kernel_to_the_shared_folder(self, tmp_path):
         db, dl, owned = self._setup(tmp_path)
@@ -2057,6 +2058,14 @@ class TestSharedKernels:
         result = self._get(db, dl, remote_size=owned.stat().st_size + 1)
         assert result["found"] == [] and result["missing"] == [0]
         assert owned.is_file() and not owned.is_symlink()
+        db.close()
+
+    def test_a_size_mismatch_in_a_dry_run_says_it_would_download(self, tmp_path, caplog):
+        db, dl, owned = self._setup(tmp_path)
+        with caplog.at_level("WARNING", logger="spice_kernel_db"):
+            self._get(db, dl, remote_size=owned.stat().st_size + 1, dry_run=True)
+        assert "it would be downloaded" in caplog.text
+        assert "downloading it" not in caplog.text
         db.close()
 
     def test_a_generic_kernel_of_another_size_is_reused(self, tmp_path):

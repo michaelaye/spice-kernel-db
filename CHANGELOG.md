@@ -46,6 +46,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `update` without `--execute` no longer says "downloading it" for a kernel
+  whose local size differs from the server's; a dry run says it would be
+  downloaded.
+
 - `get` and `update` link a kernel found by name in another mission only when
   its size equals the server's (#32). A same-named file of another size,
   such as a truncated download, was linked into the new mission unchecked.

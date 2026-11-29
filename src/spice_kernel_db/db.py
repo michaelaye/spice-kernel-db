@@ -3366,8 +3366,9 @@ class KernelDB:
                         )
                         continue
                     logger.warning(
-                        "%s: the copy at %s is %d bytes, the server's is %d; downloading it.",
+                        "%s: the copy at %s is %d bytes, the server's is %d; %s.",
                         filenames[i], local, Path(local).stat().st_size, remote_size,
+                        "it would be downloaded" if dry_run else "downloading it",
                     )
                     found_indices.remove(i)
                     missing_indices.append(i)
