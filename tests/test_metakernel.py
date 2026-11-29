@@ -1981,6 +1981,102 @@ class TestGetArchivedSnapshot:
         db.close()
 
 
+class TestSharedKernels:
+    """A kernel a second mission needs moves to <download_dir>/shared/ (#32)."""
+
+    MK = textwrap.dedent("""\
+        KPL/MK
+        \\begindata
+          PATH_VALUES  = ( '..' )
+          PATH_SYMBOLS = ( 'KERNELS' )
+          KERNELS_TO_LOAD = ( '$KERNELS/spk/de403s.bsp' )
+        \\begintext
+    """)
+
+    def _setup(self, tmp_path):
+        """HAYABUSA downloaded de403s.bsp; NEAR's metakernel lists it too."""
+        db = KernelDB(tmp_path / "test.duckdb")
+        dl = tmp_path / "kernels"
+        owned = dl / "HAYABUSA" / "spk" / "de403s.bsp"
+        owned.parent.mkdir(parents=True)
+        owned.write_bytes(b"planets" * 100)
+        db.scan_directory(dl / "HAYABUSA", mission="HAYABUSA")
+        return db, dl, owned
+
+    def _get(self, db, dl, remote_size, generic=()):
+        mk_url = "https://naif.jpl.nasa.gov/pub/naif/NEAR/kernels/mk/near.tm"
+        with patch("spice_kernel_db.db._fetch_metakernel", return_value=(self.MK, mk_url)), \
+             patch("spice_kernel_db.db.generic_kernel_folders", return_value=dict(generic)), \
+             patch("spice_kernel_db.db.query_remote_sizes",
+                   side_effect=lambda urls, **k: {u: remote_size for u in urls}), \
+             patch("spice_kernel_db.db.download_kernels_parallel",
+                   side_effect=TestGetMetakernel._mock_download_kernels_parallel):
+            return db.get_metakernel(mk_url, download_dir=dl, mission="NEAR", yes=True)
+
+    def test_second_mission_moves_the_kernel_to_the_shared_folder(self, tmp_path):
+        db, dl, owned = self._setup(tmp_path)
+        result = self._get(db, dl, remote_size=owned.stat().st_size)
+        shared = dl / "shared" / "spk" / "de403s.bsp"
+        assert result["found"] == [0] and result["missing"] == []
+        assert shared.is_file() and not shared.is_symlink()
+        assert owned.is_symlink() and owned.resolve() == shared.resolve()
+        assert (dl / "NEAR" / "spk" / "de403s.bsp").resolve() == shared.resolve()
+        rows = db.con.execute("SELECT abs_path, mission FROM locations").fetchall()
+        assert rows == [(str(shared.resolve()), "shared")]
+        db.close()
+
+    def test_deleting_the_first_mission_keeps_the_second_working(self, tmp_path):
+        db, dl, owned = self._setup(tmp_path)
+        self._get(db, dl, remote_size=owned.stat().st_size)
+        shutil.rmtree(dl / "HAYABUSA")
+        assert (dl / "NEAR" / "spk" / "de403s.bsp").read_bytes() == b"planets" * 100
+        db.close()
+
+    def test_shared_copy_resolves_without_a_cross_mission_warning(self, tmp_path):
+        db, dl, owned = self._setup(tmp_path)
+        self._get(db, dl, remote_size=owned.stat().st_size)
+        path, warnings = db.resolve_kernel("de403s.bsp", preferred_mission="NEAR")
+        assert path == str((dl / "shared" / "spk" / "de403s.bsp").resolve())
+        assert warnings == []
+        db.close()
+
+    def test_a_kernel_in_the_users_own_tree_is_not_moved(self, tmp_path):
+        db = KernelDB(tmp_path / "test.duckdb")
+        own = tmp_path / "my_tree" / "spk" / "de403s.bsp"
+        own.parent.mkdir(parents=True)
+        own.write_bytes(b"planets" * 100)
+        db.scan_directory(tmp_path / "my_tree", mission="HAYABUSA")
+        dl = tmp_path / "kernels"
+        self._get(db, dl, remote_size=own.stat().st_size)
+        assert own.is_file() and not own.is_symlink()
+        assert not (dl / "shared").exists()
+        db.close()
+
+    def test_a_same_named_file_of_another_size_is_downloaded(self, tmp_path):
+        db, dl, owned = self._setup(tmp_path)
+        result = self._get(db, dl, remote_size=owned.stat().st_size + 1)
+        assert result["found"] == [] and result["missing"] == [0]
+        assert owned.is_file() and not owned.is_symlink()
+        db.close()
+
+    def test_a_generic_kernel_of_another_size_is_reused(self, tmp_path):
+        """Archives add a label to NAIF's generic kernels; the local copy serves both."""
+        db, dl, owned = self._setup(tmp_path)
+        result = self._get(db, dl, remote_size=owned.stat().st_size + 2048,
+                           generic={"de403s.bsp": "spk/planets"})
+        assert result["found"] == [0] and result["missing"] == []
+        home = dl / "generic_kernels" / "spk" / "planets" / "de403s.bsp"
+        assert home.is_file() and not home.is_symlink()
+        assert (dl / "NEAR" / "spk" / "de403s.bsp").resolve() == home.resolve()
+        assert owned.resolve() == home.resolve()
+        assert not (dl / "shared").exists()
+        rows = db.con.execute("SELECT abs_path, mission FROM locations").fetchall()
+        assert rows == [(str(home.resolve()), "generic_kernels")]
+        path, warnings = db.resolve_kernel("de403s.bsp", preferred_mission="NEAR")
+        assert path == str(home.resolve()) and warnings == []
+        db.close()
+
+
 class TestPds3LocalPathValues:
     """A fetched PDS3 metakernel's symbols point at the mission folder."""
 

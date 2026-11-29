@@ -47,6 +47,7 @@ from spice_kernel_db.parser import (
     write_metakernel,
 )
 from spice_kernel_db.remote import (
+    generic_kernel_folders,
     ARCHIVE_DIR,
     SPICE_SERVERS,
     archive_url,
@@ -65,6 +66,16 @@ from spice_kernel_db.remote import (
 )
 
 logger = logging.getLogger(__name__)
+
+# A kernel that a second mission links to is moved out of the first mission's
+# folder, so deleting one mission's folder cannot break another's links (#32).
+# A NAIF generic kernel goes to ``<download_dir>/<GENERIC_DIR>/<NAIF folder>/``,
+# laid out as NAIF stores it; any other kernel to
+# ``<download_dir>/<SHARED_DIR>/<kernel_type>/``. The locations row carries the
+# folder name as its mission.
+SHARED_DIR = "shared"
+GENERIC_DIR = "generic_kernels"
+COMMON_DIRS = (SHARED_DIR, GENERIC_DIR)
 
 
 def _validate_path_values(
@@ -1689,7 +1700,9 @@ class KernelDB:
         priority order:
 
         1. Exact filename match in *preferred_mission*. No warning.
-        2. Exact filename match in any mission. Warns when a *preferred_mission* was given.
+        2. Exact filename match in any mission. Warns when a *preferred_mission* was given, unless
+           the match is in the shared folder (``SHARED_DIR``), where kernels used by several
+           missions live.
         3. Path-suffix match: a file on disk that is registered under a different name. Warns when
            the registered name differs from *filename*.
         4. Metakernel registry match, for ``.tm`` files acquired with ``get``. Warns only on a
@@ -1735,7 +1748,7 @@ class KernelDB:
         # --- 2. Exact filename, any mission ---
         for h in hits:
             if Path(h["abs_path"]).is_file():
-                if preferred_mission:
+                if preferred_mission and h["mission"] not in COMMON_DIRS:
                     warnings.append(
                         f"{filename}: not found in [{preferred_mission}] registry, "
                         f"using copy from [{h['mission']}]"
@@ -2967,6 +2980,9 @@ class KernelDB:
                         loc_row[0][:16], actual_hash[:16],
                     )
                     continue
+                local = self._move_to_shared(
+                    Path(local).resolve(), loc_row[0], filenames[i], download_dir, mission,
+                )
                 # Issue 6: Wrap symlink creation in try/except
                 try:
                     expected.parent.mkdir(parents=True, exist_ok=True)
@@ -2978,6 +2994,64 @@ class KernelDB:
                         filenames[i], expected, e,
                     )
         return n_linked
+
+    def _generic_folders(self) -> dict[str, str]:
+        """NAIF's generic kernel names and folders, read once per database object."""
+        if getattr(self, "_generic_cache", None) is None:
+            self._generic_cache = generic_kernel_folders()
+        return self._generic_cache
+
+    def _move_to_shared(
+        self, real: Path, sha256: str, filename: str, download_dir: Path, mission: str,
+    ) -> Path:
+        """Move a kernel that *mission* is about to link to into the shared folder.
+
+        Only a file that skd downloaded into another mission's folder under *download_dir* is
+        moved: ``<download_dir>/<OTHER>/.../<filename>`` goes to
+        ``<download_dir>/shared/<kernel_type>/<filename>``, the old path becomes a symlink to it,
+        and the locations row follows the file. A file in a tree the user scanned, or one already
+        in this mission or in the shared folder, stays where it is. Returns the path to link to.
+        """
+        root = download_dir.resolve()
+        try:
+            owner = real.relative_to(root).parts[0]
+        except (ValueError, IndexError):
+            return real  # outside the download root: the user's own tree
+        if owner in (*COMMON_DIRS, mission) or real.is_symlink():
+            return real
+        naif_folder = self._generic_folders().get(filename.lower())
+        if naif_folder:
+            home = GENERIC_DIR
+            dest = root / GENERIC_DIR / naif_folder / filename
+        else:
+            row = self.con.execute(
+                "SELECT kernel_type FROM kernels WHERE sha256 = ?", [sha256],
+            ).fetchone()
+            kernel_type = row[0] if row and row[0] else "other"
+            home = SHARED_DIR
+            dest = root / SHARED_DIR / kernel_type / filename
+        if dest.exists():
+            if sha256_file(dest) != sha256:
+                logger.warning(
+                    "%s: a different file of that name is already in %s; "
+                    "keeping the copy in %s.", filename, dest.parent, owner,
+                )
+                return real
+            real.unlink()  # same content is already shared
+        else:
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(real), str(dest))
+        real.symlink_to(dest)
+        self.con.execute(
+            "DELETE FROM locations WHERE abs_path = ? AND EXISTS "
+            "(SELECT 1 FROM locations WHERE abs_path = ?)", [str(real), str(dest)],
+        )
+        self.con.execute(
+            "UPDATE locations SET abs_path = ?, mission = ? WHERE abs_path = ?",
+            [str(dest), home, str(real)],
+        )
+        self._say(f"  Shared: {filename} moved from {owner} to {dest.parent}")
+        return dest
 
     def _create_metakernel_alias(
         self,
@@ -3258,6 +3332,29 @@ class KernelDB:
                 self.reacquire()
             # Issue 5: Check if state changed during lock release
             self._check_state_changed(pre_snapshot, filenames, mission)
+
+            # A name match is not proof of content (#32): a found kernel whose size
+            # differs from the server's is downloaded instead of linked. NAIF's generic
+            # kernels are the exception: archives add a label to their comments, so the
+            # sizes differ while the data is the same, and the local copy is reused.
+            for i in list(found_indices):
+                remote_size = sizes.get(kernel_urls[i])
+                local, _ = self.resolve_kernel(filenames[i], preferred_mission=mission)
+                if remote_size is not None and local and Path(local).stat().st_size != remote_size:
+                    if filenames[i].lower() in self._generic_folders():
+                        logger.info(
+                            "%s: reusing the local copy of this NAIF generic kernel "
+                            "(%d bytes; the mission's copy is %d).",
+                            filenames[i], Path(local).stat().st_size, remote_size,
+                        )
+                        continue
+                    logger.warning(
+                        "%s: the copy at %s is %d bytes, the server's is %d; downloading it.",
+                        filenames[i], local, Path(local).stat().st_size, remote_size,
+                    )
+                    found_indices.remove(i)
+                    missing_indices.append(i)
+            missing_indices.sort()
 
         # 5. Display table
         mk_name = url.rsplit("/", 1)[-1]

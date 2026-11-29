@@ -254,7 +254,7 @@ This decouples the tool from hardcoded server assumptions and allows users to co
 When fetching a remote metakernel, the tool must translate relative `PATH_VALUES` entries into absolute download URLs. The resolution algorithm:
 
 1. Parse the metakernel to extract `PATH_VALUES` and `KERNELS_TO_LOAD`
-2. For each `PATH_VALUES` entry, resolve it **relative to the metakernel's own URL** (not the server root)
+2. For each `PATH_VALUES` entry, resolve it **relative to the metakernel's own URL** (not the server root). The exception is a metakernel in a PDS3 archive volume's `extras/mk/`: such volumes write `PATH_VALUES = ( './data' )` relative to the volume root, so that is the base used there
 3. For each kernel entry, expand path symbols and construct the full download URL
 4. Record the kernel's source URL in the database for traceability
 
@@ -299,6 +299,14 @@ downloaded/
 ```
 
 The metakernel's `PATH_VALUES` is rewritten to point to `juice_ops_links/`, preserving the original kernel list untouched.
+
+### Kernels shared between missions
+
+`get` looks up every kernel of a metakernel by filename across all missions before downloading. A copy found elsewhere is linked instead of downloaded, but only when its size equals the server's; a same-named file of another size is downloaded.
+
+NAIF's generic kernels are the exception. PDS3 archives add a label to the comment area of every kernel they hold, so a mission's copy of `naif0008.tls` or `de403s.bsp` is a few kilobytes larger than NAIF's while the data SPICE loads is identical (checked for six kernels across seven missions). NAIF never reissues a generic kernel's name with different data, so any local file whose name appears in NAIF's `generic_kernels` folders (`lsk`, `pck`, `spk/planets`, `spk/satellites`, `spk/stations` and their `a_old_versions`) is reused whatever its size. skd reads that listing only when such a size difference turns up; if it cannot, the kernel is downloaded as before.
+
+When the copy found lives in another mission's download folder, `get` first moves it out of there. A NAIF generic kernel goes where NAIF keeps it, `<kernel root>/generic_kernels/<NAIF folder>/<filename>` (for example `generic_kernels/spk/planets/de403s.bsp`; NAIF's `a_old_versions` level is left out, so a file keeps its place when it is superseded). Any other kernel goes to `<kernel root>/shared/<kernel type>/<filename>`. `get` then turns the old path into a symlink to it, and links the new mission to the shared copy. Each mission's folder then holds only symlinks for the kernels it shares, so deleting one mission's folder by hand cannot break another mission's metakernels. Its `locations` row carries the mission name `generic_kernels` or `shared`, and resolving it gives no "copy from another mission" warning. A file in a tree you scanned yourself is never moved.
 
 ### Registry tracking
 

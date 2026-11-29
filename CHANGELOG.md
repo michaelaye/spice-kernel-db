@@ -21,8 +21,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`MER1`, `MER2`). The six missions that already have `kernels/mk/` are left
   as they were.
 
+- A kernel that a second mission needs is moved out of the first mission's
+  folder (#32). A NAIF generic kernel goes where NAIF keeps it, under
+  `<kernel root>/generic_kernels/` (`lsk/naif0012.tls`,
+  `spk/planets/de403s.bsp`; old versions sit beside current ones). Any other
+  kernel goes to `<kernel root>/shared/<type>/`. Both missions link to it
+  there, so deleting one mission's folder no longer breaks the other's
+  metakernels. Its database row carries the mission `generic_kernels` or
+  `shared`, which resolves without the cross-mission warning. Files in trees
+  you scanned yourself are never moved.
+
 ### Fixed
 
+- `get` and `update` link a kernel found by name in another mission only when
+  its size equals the server's (#32). A same-named file of another size,
+  such as a truncated download, was linked into the new mission unchecked.
+  NAIF's generic kernels (`naif0012.tls`, `pck00010.tpc`, `de403s.bsp`, ...)
+  are the exception: archives add a label to their comments, so the sizes
+  differ while the data SPICE loads is identical, and the local copy is reused.
+  The names come from NAIF's `generic_kernels` listing, old versions included.
 - Kernels of a metakernel in a PDS3 archive volume (`extras/mk/`) resolve
   against the volume root, as the volume's `PATH_VALUES = ( './data' )`
   intends. They used to resolve inside `extras/mk/`, so no kernel was found.

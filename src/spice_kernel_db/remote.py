@@ -104,6 +104,45 @@ class RemoteMetakernel:
     version_tag: str | None  # "v461_20251127_001" or None
 
 
+GENERIC_KERNELS_URL = SPICE_SERVERS["NASA"] + "generic_kernels/"
+"""NAIF's generic kernels: one file per name, never reissued with different data."""
+
+_GENERIC_TOP_DIRS = ("lsk/", "pck/", "spk/planets/", "spk/satellites/", "spk/stations/")
+GENERIC_KERNEL_DIRS = _GENERIC_TOP_DIRS + tuple(d + "a_old_versions/" for d in _GENERIC_TOP_DIRS)
+"""Folders of :data:`GENERIC_KERNELS_URL` whose file names count as generic kernels.
+
+NAIF keeps superseded versions (``naif0008.tls``, ``de403s.bsp``) in ``a_old_versions/``.
+"""
+
+_FILE_ENTRY_RE = re.compile(r'<a href="([^"/?]+)">')
+
+
+def generic_kernel_folders() -> dict[str, str]:
+    """Map each file name in NAIF's generic kernel folders, lower-cased, to its folder.
+
+    The folder is the one below :data:`GENERIC_KERNELS_URL` without ``a_old_versions/``, so
+    ``naif0008.tls`` maps to ``"lsk"`` and ``de403s.bsp`` to ``"spk/planets"``.
+
+    A mission's archive often carries a copy of such a file with a label added to its
+    comments, so the bytes differ while the data SPICE loads is the same (#32). skd reuses a
+    local copy of a file of that name instead of downloading the mission's copy. A folder that
+    cannot be read is skipped, so a network failure means fewer reused names, never wrong ones.
+    """
+    folders: dict[str, str] = {}
+    for folder in GENERIC_KERNEL_DIRS:
+        try:
+            with urllib.request.urlopen(
+                GENERIC_KERNELS_URL + folder, timeout=CONNECT_TIMEOUT,
+            ) as resp:
+                html = resp.read().decode("utf-8", errors="replace")
+        except OSError:
+            continue
+        home = folder.removesuffix("a_old_versions/").rstrip("/")
+        for m in _FILE_ENTRY_RE.finditer(html):
+            folders.setdefault(m.group(1).lower(), home)
+    return folders
+
+
 ARCHIVE_DIR = "former_versions"
 """Where NAIF and ESA move a versioned metakernel once a newer one is out (#58)."""
 

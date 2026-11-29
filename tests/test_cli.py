@@ -1612,7 +1612,8 @@ class TestVerbTree:
 
         with patch("spice_kernel_db.db._fetch_metakernel", side_effect=fetch), \
              patch("spice_kernel_db.db.query_remote_sizes",
-                   side_effect=lambda urls, **k: {u: 2048 for u in urls}):
+                   # the local pck00011.tpc is 16 bytes; a different size would be re-downloaded
+                   side_effect=lambda urls, **k: {u: 16 if "pck00011" in u else 2048 for u in urls}):
             assert tracked.run("update") == 0
             out = capsys.readouterr().out
             assert "Fetching" not in out and "Metakernel:" not in out
