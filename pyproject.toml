@@ -45,6 +45,7 @@ skd = "spice_kernel_db.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/michaelaye/spice-kernel-db"
+Documentation = "https://michaelaye.github.io/spice-kernel-db/"
 Repository = "https://github.com/michaelaye/spice-kernel-db"
 Issues = "https://github.com/michaelaye/spice-kernel-db/issues"
 

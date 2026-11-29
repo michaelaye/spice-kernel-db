@@ -100,3 +100,10 @@ skill:
     - "Missions whose metakernels exist only in NAIF's PDS archive (CASSINI, MRO, LRO, JUNO, VCO, HYB2 and others) are found by name through the bundled mission registry: skd browse vco works with no setup."
     - "A kernel used by two missions lives once, in <kernel root>/generic_kernels/<NAIF folder>/ for a NAIF generic kernel or <kernel root>/shared/<type>/ for any other, and both mission folders link to it; its locations row has mission 'generic_kernels' or 'shared'. Never delete files there to clean up one mission."
     - "A NAIF generic kernel (a name listed in NAIF's generic_kernels folders) is reused from any local copy even when the mission's archived copy differs in size: archives only add a label to its comments."
+
+announcement:
+  # Written by docs/_announcement.py from CHANGELOG.md; edit that script, not this block.
+  content: "**spice-kernel-db 0.31.0** is out: [see what's new](https://michaelaye.github.io/spice-kernel-db/changelog.html#v0.31.0)"
+  type: info
+  position: below-navbar
+  dismissable: true

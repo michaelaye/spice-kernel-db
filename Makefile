@@ -1,4 +1,4 @@
-.PHONY: install test notebooks docs serve clean
+.PHONY: install test notebooks announcement docs serve clean
 
 install:
 	pip install -e ".[dev,docs]"
@@ -15,10 +15,14 @@ notebooks:
 		quarto convert "$$nb" --output "docs/07-$$(basename "$${nb%.ipynb}").qmd"; \
 	done
 
-docs: notebooks
+# The "what's new" banner names the newest release in CHANGELOG.md.
+announcement:
+	python docs/_announcement.py
+
+docs: notebooks announcement
 	great-docs build
 
-serve: notebooks
+serve: notebooks announcement
 	great-docs preview
 
 clean:

@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The docs site shows a "what's new" banner under the navbar naming the newest
+  release, linked to its changelog entry. `make docs` writes it from
+  `CHANGELOG.md` (`docs/_announcement.py`), so it follows every release with no
+  hand edit. `pyproject.toml` now lists the docs site as `Documentation`.
+
 - Akatsuki (`VCO`) and Hayabusa2 (`HYB2`) can be browsed and downloaded (#62).
   Their metakernels exist only in NAIF's PDS4 archive bundles, so no server
   lists them; `mission_registry.toml` now records where they are, and a new
