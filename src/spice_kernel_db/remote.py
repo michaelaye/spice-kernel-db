@@ -566,7 +566,7 @@ def query_remote_sizes(
 class SizeCache:
     """Server sizes of kernel URLs, reused until the next calendar day (#56).
 
-    ``skd update`` asks the server for the size of every kernel of every tracked
+    ``skd outdated`` and ``skd update`` ask the server for the size of every kernel of every tracked
     metakernel. The answers rarely change within a day, so they are kept in a
     small JSON file, ``{url: [size, "YYYY-MM-DD"]}``. The file lives beside the
     database, never inside it: the dry run opens the database read-only (#42).

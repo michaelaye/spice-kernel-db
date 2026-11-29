@@ -38,6 +38,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The verbs say whether they contact a server and whether they act.
+  `check` is now `check-local`, which never contacts a server, and
+  `check --remote` is `check-full`, which runs the local verdicts and then
+  compares each kernel with the server. `update` without `--execute` is now
+  `outdated`, which only reports; `update` shows the same report, asks once,
+  and performs it (`--yes` skips the question, and without a terminal it is
+  needed). The old forms still run and print a one-line note: `check`,
+  `check --remote`, and `update --execute`, which acts as `update --yes`.
+  Plain `update` used to report only and now acts after asking.
+
 - Symlinks skd writes inside one kernel root now have relative targets (#50),
   so a root synced to another machine, where it sits at another path, keeps
   working. This covers kernels shared between missions, `dedup` and

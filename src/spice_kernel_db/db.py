@@ -2446,7 +2446,7 @@ class KernelDB:
         """A notice when the server lists a newer copy of the metakernel, else None.
 
         One directory listing, nothing downloaded. Network errors are
-        swallowed, so the caller gets None offline. Only ``check --remote``
+        swallowed, so the caller gets None offline. Only ``check-full``
         asks (#46).
         """
         mk_path_str = str(mk_path)
@@ -3223,7 +3223,7 @@ class KernelDB:
             List each kernel's resolved URL beneath the status table.
         dry_run : bool, default False
             Stop after the status table. Nothing is written to disk or to the database and no kernel
-            is downloaded. This is what ``skd update`` runs without ``--execute`` (#47).
+            is downloaded. This is what ``skd outdated`` runs (#47).
         size_cache : SizeCache | None, default None
             Reuse the kernel sizes the server gave earlier today, and remember the new answers
             (#56). ``update_all`` passes one; ``None`` asks the server for every size.
@@ -3912,8 +3912,8 @@ class KernelDB:
             if aliases:
                 raise LookupError(
                     f"{row.filename} is archived on the server, and the alias "
-                    f"{', '.join(aliases)} still points at it. Run 'spice-kernel-db update "
-                    f"--execute' to move the alias to the newer snapshot first."
+                    f"{', '.join(aliases)} still points at it. Run 'spice-kernel-db update' "
+                    f"to move the alias to the newer snapshot first."
                 )
             if local.exists():
                 self._archive_local_copy(row, url)
@@ -3941,7 +3941,7 @@ class KernelDB:
         self, dry_run: bool = False, verbose: bool = False, refresh: bool = False,
         archive: bool | None = None,
     ) -> list[dict]:
-        """Re-fetch every tracked metakernel from its source, as ``skd update`` does (#47).
+        """Re-fetch every tracked metakernel from its source, as ``skd outdated`` and ``skd update`` do (#47).
 
         Each metakernel lands in the root that holds it (``root_for``). There is no directory
         argument, since one directory for metakernels from several roots would undo that.
@@ -3953,9 +3953,9 @@ class KernelDB:
 
         With ``dry_run`` nothing is written to the database or the kernel roots (only the size
         cache file); the summary says what would happen. Otherwise the missing kernels are
-        downloaded without a per-metakernel prompt (the CLI's ``--execute`` is the confirmation),
-        and the directories the metakernels point at are re-indexed once at the end. The ``skd
-        update`` command passes ``dry_run=True`` unless ``--execute`` is given.
+        downloaded without a per-metakernel prompt (the CLI's ``update`` asks once before this, ``--yes`` skips it),
+        and the directories the metakernels point at are re-indexed once at the end. ``skd
+        outdated`` passes ``dry_run=True``; ``skd update`` makes that run first, then this one.
 
         Aliases and archived versions (#58):
 
@@ -3978,7 +3978,7 @@ class KernelDB:
         verbose : bool, default False
             Print each metakernel's status table and name each directory as it is rescanned.
         refresh : bool, default False
-            Ignore today's cached sizes and ask the server for all of them (``skd update
+            Ignore today's cached sizes and ask the server for all of them (``skd outdated
             --refresh``). The answers are cached again.
         archive : bool | None, default None
             Whether a real run moves archived, un-aliased snapshots to ``mk/former_versions/``.
@@ -4121,7 +4121,7 @@ class KernelDB:
         for sd, mission in sorted(scan_dirs.items()):
             self._rescan({sd}, mission, verbose=verbose)
 
-        table = Table(title="update: all tracked metakernels" + (" (dry run)" if dry_run else ""))
+        table = Table(title=("outdated" if dry_run else "update") + ": all tracked metakernels")
         table.add_column("Mission")
         table.add_column("Metakernel")
         table.add_column("Missing" if dry_run else "Downloaded", justify="right")
@@ -5295,7 +5295,7 @@ class KernelDB:
         if archived:
             self._show(
                 f"[dim]{len(archived)} metakernel(s) moved to former_versions/ on the "
-                f"server, kept: {', '.join(archived)}. `spice-kernel-db update` "
+                f"server, kept: {', '.join(archived)}. `spice-kernel-db outdated` "
                 f"lists them as archived.[/dim]"
             )
 

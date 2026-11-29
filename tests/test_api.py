@@ -185,7 +185,7 @@ class TestConfigErrors:
         config_mod.CONFIG_FILE.parent.mkdir(parents=True)
         config_mod.CONFIG_FILE.write_text("[storage\nkernel_dirs = [")
         with pytest.raises(SystemExit) as exc:
-            main(["check", "x.tm"])
+            main(["check-local", "x.tm"])
         assert exc.value.code == 78
         assert "corrupt" in capsys.readouterr().err
 
@@ -278,7 +278,7 @@ class TestPublicApi:
         uses = re.findall(r'^\s+use: "([^"]+)"', text, flags=re.MULTILINE)
         assert len(uses) >= 5
         for use in uses:
-            verbs = re.findall(r"\bskd ([a-z]+)", use)
+            verbs = re.findall(r"\bskd ([a-z][a-z-]*)", use)
             assert set(verbs) <= visible, (use, verbs)
             names = re.findall(r"\b([A-Za-z_]\w*)\s*\(", use)
             assert names or verbs, use

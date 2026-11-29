@@ -123,37 +123,71 @@ def _run_check(ctx: typer.Context, metakernel: str | None, *, remote: bool,
         sys.exit(report["exit_code"])
 
 
-@app.command(rich_help_panel=INSPECT,
-             help="Check a metakernel: kernels present, entries resolve, "
-                  "and with --remote, matches the server",
+HashOpt = Annotated[bool, typer.Option(
+    "--hash",
+    help="Compare sha256 against the database, and in check-full against the server "
+         "(downloads each kernel, so slow)")]
+JsonOpt = Annotated[bool, typer.Option(
+    "--json", help="Emit the verdicts and their evidence as JSON")]
+MissionOpt = Annotated[Optional[str], typer.Option(
+    "--mission", help="Preferred mission for kernel resolution")]
+
+
+@app.command("check-local", rich_help_panel=INSPECT,
+             help="Check a metakernel offline: kernels present, entries resolve to the "
+                  "files the database recorded. Never contacts a server",
+             epilog="Exit code: 1 a kernel is missing, 2 the metakernel does not resolve; "
+                    "summed. A file that was already wrong when it was downloaded needs "
+                    "check-full. See also: check-full, doctor, show")
+def check_local(
+    ctx: typer.Context,
+    metakernel: MetakernelArg = None,
+    hash_: HashOpt = False,
+    json_: JsonOpt = False,
+    mission: MissionOpt = None,
+) -> None:
+    _run_check(ctx, metakernel, remote=False, hash_=hash_, spice=False,
+               json_=json_, mission=mission)
+
+
+@app.command("check-full", rich_help_panel=INSPECT,
+             help="Check a metakernel fully: everything check-local checks, plus each "
+                  "kernel against the server (one HEAD per kernel)",
              epilog="Exit code: 1 a kernel is missing, 2 the metakernel does not resolve, "
-                    "4 differs from the server (--remote); summed, so 5 is missing plus "
-                    "differs. See also: doctor, show, rewrite")
+                    "4 differs from the server; summed, so 5 is missing plus differs. "
+                    "See also: check-local, outdated")
+def check_full(
+    ctx: typer.Context,
+    metakernel: MetakernelArg = None,
+    hash_: HashOpt = False,
+    spice: Annotated[bool, typer.Option(
+        "--spice",
+        help="Also furnsh each local kernel and report what SPICE cannot read "
+             "(requires spiceypy)")] = False,
+    json_: JsonOpt = False,
+    mission: MissionOpt = None,
+) -> None:
+    _run_check(ctx, metakernel, remote=True, hash_=hash_, spice=spice,
+               json_=json_, mission=mission)
+
+
+@app.command(hidden=True, help="Renamed: use check-local, or check-full for --remote")
 def check(
     ctx: typer.Context,
     metakernel: MetakernelArg = None,
-    remote: Annotated[bool, typer.Option(
-        "--remote",
-        help="Also compare each kernel's size with the server (one HEAD per kernel). "
-             "The only network check; exit bit 4")] = False,
-    hash_: Annotated[bool, typer.Option(
-        "--hash",
-        help="Compare sha256 against the database, and with --remote against the "
-             "server (downloads each kernel, so slow)")] = False,
-    spice: Annotated[bool, typer.Option(
-        "--spice",
-        help="With --remote, furnsh each local kernel and report what SPICE "
-             "cannot read (requires spiceypy)")] = False,
-    json_: Annotated[bool, typer.Option(
-        "--json", help="Emit the three verdicts and their evidence as JSON")] = False,
-    mission: Annotated[Optional[str], typer.Option(
-        "--mission", help="Preferred mission for kernel resolution")] = None,
+    remote: Annotated[bool, typer.Option("--remote")] = False,
+    hash_: Annotated[bool, typer.Option("--hash")] = False,
+    spice: Annotated[bool, typer.Option("--spice")] = False,
+    json_: Annotated[bool, typer.Option("--json")] = False,
+    mission: Annotated[Optional[str], typer.Option("--mission")] = None,
 ) -> None:
+    rename_note("check --remote" if remote else "check",
+                "check-full" if remote else "check-local")
     _run_check(ctx, metakernel, remote=remote, hash_=hash_, spice=spice,
                json_=json_, mission=mission)
 
 
-@app.command(hidden=True, help="Renamed: use check (--deep is --hash)")
+@app.command(hidden=True, help="Renamed: use check-local (--deep is --hash)")
 def verify(
     ctx: typer.Context,
     metakernel: MetakernelArg = None,
@@ -162,7 +196,7 @@ def verify(
     json_: Annotated[bool, typer.Option("--json")] = False,
     mission: Annotated[Optional[str], typer.Option("--mission")] = None,
 ) -> None:
-    rename_note("verify", "check")
+    rename_note("verify", "check-local")
     print("  --deep is --hash; exit 2 means the metakernel does not resolve", file=sys.stderr)
     if strict:
         print("note: --strict has no equivalent and is ignored", file=sys.stderr)

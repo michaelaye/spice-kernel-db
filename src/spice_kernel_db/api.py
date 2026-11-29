@@ -91,7 +91,7 @@ def check(
     ref: str | Path, *, mission: str | None = None,
     hash_: bool = False, remote: bool = False, spice: bool = False,
 ) -> dict:
-    """``skd check`` as data: the verdicts and their evidence.
+    """``skd check-local`` / ``skd check-full`` as data (``remote``): the verdicts and their evidence.
 
     Opens the database named in the config read-only, does one thing and closes it. This function
     calls ``KernelDB.check_report``, whose documentation describes the verdicts and the result in

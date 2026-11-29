@@ -12,7 +12,7 @@ DuckDB uses file-level locking. Only one process can write at a time.
 **Solutions:**
 
 - Wait for the other process to finish (e.g., a running `get` or `scan`).
-- Read-only commands (`check`, `show`, `which`, `stats`, `ls`, `coverage`, `doctor`) open the database in read-only mode and can run concurrently with a writer.
+- Read-only commands (`check-local`, `check-full`, `outdated`, `show`, `which`, `stats`, `ls`, `coverage`, `doctor`) open the database in read-only mode and can run concurrently with a writer.
 - If no other process is running, the lock file may be stale. Delete `<db_path>.wal` (the write-ahead log) and retry.
 
 
@@ -69,7 +69,7 @@ spice-kernel-db scan /path/to/kernels
 
 By default, the tool skips files that match both the expected size and SHA-256 hash. If files were corrupted or partially downloaded, they'll be re-downloaded. Use `--force` to bypass all skip checks.
 
-If the *same* kernels re-download on every `get` or `update --execute` although they are byte-correct on disk, run `spice-kernel-db check <metakernel>` or `spice-kernel-db stats`. A non-zero **poisoned rows** count means those kernels are flagged as superseded by content that no longer exists anywhere (typically a pre-0.17.0 interrupted download or a Dropbox conflict copy that was later cleaned up), so resolution skips them. `spice-kernel-db scan <directory>` on the directory holding the files re-registers them and clears the flag.
+If the *same* kernels re-download on every `get` or `update` although they are byte-correct on disk, run `spice-kernel-db check-local <metakernel>` or `spice-kernel-db stats`. A non-zero **poisoned rows** count means those kernels are flagged as superseded by content that no longer exists anywhere (typically a pre-0.17.0 interrupted download or a Dropbox conflict copy that was later cleaned up), so resolution skips them. `spice-kernel-db scan <directory>` on the directory holding the files re-registers them and clears the flag.
 
 Before 0.20.0 this could also happen to intact files. The skip check needs the remote size, and a HEAD request that failed was silently recorded as "size unknown" — which the check reads as "cannot confirm", so the file was fetched again. Such kernels show as `unknown` in the size column. Size queries now retry and reuse connections, so a transient failure no longer costs you a download.
 
@@ -179,7 +179,7 @@ juice_crema_5_2_v470_20260603_001.tm is archived on the server (former_versions/
 
 A yes fetches it from there and downloads the kernels it lists. The local copy moves to `mk/former_versions/` as well, as on the server. The server writes the archived file's `PATH_VALUES` for that location, so it loads there. A no leaves everything as it is. Without a terminal, `get` asks for `-y` and exits 2. The same question comes for a filename you have not tracked yet that the server has only in `former_versions/`.
 
-If an alias still points at the snapshot, `get` refuses and names the alias: `update --execute` moves the alias to the newer snapshot first.
+If an alias still points at the snapshot, `get` refuses and names the alias: `update` moves the alias to the newer snapshot first.
 
 ## `get` fails with "Metakernel unreachable" / HTTP 404
 
@@ -196,7 +196,7 @@ When the stored source answers 403, 404 or 410 and the server's `former_versions
 
 The exit code is `2` (distinct from generic LookupError's `1`), so scripts can detect this case specifically.
 
-`spice-kernel-db update` (the walk over every tracked metakernel) does not abort on such a row. It lists the row in its summary table with the note `source gone (HTTP 404)` and goes on to the next one.
+`spice-kernel-db outdated` and `update` (the walk over every tracked metakernel) do not abort on such a row. It lists the row in its summary table with the note `source gone (HTTP 404)` and goes on to the next one.
 
 **Fix it with `clean --registry`:**
 
@@ -212,7 +212,7 @@ spice-kernel-db clean --registry --execute
 spice-kernel-db clean --registry --execute --delete-files
 ```
 
-`clean --registry` treats `403`, `404`, and `410` as permanently dead, unless the same file answers in the server's `mk/former_versions/`: a snapshot the server moved there is kept, and `update` lists it as archived. Transient errors on either probe keep the row too; timeouts, DNS failures and `5xx` deliberately don't classify a row as dead, so going offline never causes accidental deletion.
+`clean --registry` treats `403`, `404`, and `410` as permanently dead, unless the same file answers in the server's `mk/former_versions/`: a snapshot the server moved there is kept, and `outdated` lists it as archived. Transient errors on either probe keep the row too; timeouts, DNS failures and `5xx` deliberately don't classify a row as dead, so going offline never causes accidental deletion.
 
 If you just want to remove the one offending entry:
 
@@ -225,9 +225,9 @@ Then re-acquire the current version with `browse` → `get`.
 **Want an *archived* version?** Name it: `get` finds it in `former_versions/` and asks before fetching it (see the section above). ESA keeps the kernels an archived `.tm` lists in `kernels/{spk,fk,…}/`, so this is the way to reproduce an analysis against an older metakernel version.
 
 
-## `check` says the metakernel does not resolve (exit 2)
+## `check-local` says the metakernel does not resolve (exit 2)
 
-After a `get` or `rewrite`, `spice-kernel-db check <mk>` walks every entry through `PATH_VALUES` and compares it with the database (the *resolves* verdict). Common findings:
+After a `get` or `rewrite`, `spice-kernel-db check-local <mk>` walks every entry through `PATH_VALUES` and compares it with the database (the *resolves* verdict). Common findings:
 
 | Status | What it means | What to do |
 |--------|---------------|------------|
@@ -239,15 +239,15 @@ After a `get` or `rewrite`, `spice-kernel-db check <mk>` walks every entry throu
 | `TRAVERSAL` | A `KERNELS_TO_LOAD` entry escapes `PATH_VALUES` | The metakernel is malformed or hostile — don't `furnsh` it. |
 
 
-## `check` says `SIZE_MISMATCH` with "expected 0", or `doctor` lists a path under more than one hash
+## `check-local` says `SIZE_MISMATCH` with "expected 0", or `doctor` lists a path under more than one hash
 
-One file on disk can have two `locations` rows: one for its real content and one for different content, typically a 0-byte row left by an interrupted download. `skd doctor` lists the path under "Paths registered under more than one hash". `check` compares the file with the wrong row and reports `SIZE_MISMATCH` with a detail such as `size 31200000 != expected 0`.
+One file on disk can have two `locations` rows: one for its real content and one for different content, typically a 0-byte row left by an interrupted download. `skd doctor` lists the path under "Paths registered under more than one hash". `check-local` compares the file with the wrong row and reports `SIZE_MISMATCH` with a detail such as `size 31200000 != expected 0`.
 
 Run `skd scan <directory>` on the directory that holds the file. The scan keeps the row that matches the file on disk and marks the other rows superseded. Run `skd doctor` again to confirm the list is empty.
 
 ## Mission `SPICE-KERNEL-DB`, or "Cross-mission: 102 kernels" (fixed, #43)
 
-A metakernel in skd's default store, for example `~/.local/share/spice-kernel-db/kernels/JUICE/mk/x.tm`, was given the mission `SPICE-KERNEL-DB`. The path guess took the directory that holds the store as the mission. `check` then reported kernels as resolved from another mission, `Cross-mission: 102 kernels` in one case.
+A metakernel in skd's default store, for example `~/.local/share/spice-kernel-db/kernels/JUICE/mk/x.tm`, was given the mission `SPICE-KERNEL-DB`. The path guess took the directory that holds the store as the mission. `check-local` then reported kernels as resolved from another mission, `Cross-mission: 102 kernels` in one case.
 
 Two changes fix it. A tracked metakernel's mission now comes from its registry row (`skd ls` shows it) and is never guessed from the path again. For a file under a configured kernel root, the mission is the first directory below the root (`JUICE`); see [Several kernel roots](05-cli.qmd#several-kernel-roots).
 

@@ -1610,7 +1610,7 @@ class TestCheckUntrackedMetakernel:
                      kernel_dirs=[str(tmp_path / "k")])
         with patch("spice_kernel_db.config.load_config", return_value=cfg):
             with pytest.raises(SystemExit) as exc:
-                main(["check", "never_downloaded.tm"])
+                main(["check-local", "never_downloaded.tm"])
         assert exc.value.code == 1
         err = capsys.readouterr().err
         assert err.count("\n") == 1, f"expected one line, got: {err!r}"
@@ -1784,7 +1784,7 @@ class TestVerifyAgainstServer:
              patch("spice_kernel_db.remote.query_remote_sizes",
                    return_value={self._url("pck00011.tpc"): 131226}):
             with pytest.raises(SystemExit) as exc:
-                main(["check", str(mk), "--remote"])
+                main(["check-full", str(mk)])
         assert exc.value.code == 4
         out = capsys.readouterr().out
         assert "SIZE_MISMATCH" in out and "pck00011.tpc" in out
@@ -1798,12 +1798,13 @@ class TestVerifyAgainstServer:
         cfg = Config(db_path=str(tmp_path / "t.duckdb"),
                      kernel_dirs=[str(tmp_path / "kernels")])
         with patch("spice_kernel_db.config.load_config", return_value=cfg):
-            main(["check", str(mk)])
+            main(["check-local", str(mk)])
         out = capsys.readouterr().out
         assert "Found locally:  1/1" in out
         assert "SIZE_MISMATCH" not in out
 
     def test_spice_requires_remote(self, tmp_path, capsys):
+        """The old form `check --spice` without --remote; check-full has no such case."""
         from spice_kernel_db.cli import main
 
         db, mk = self._setup(tmp_path, {"naif0012.tls": 10})

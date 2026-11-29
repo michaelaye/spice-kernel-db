@@ -68,9 +68,9 @@ skill:
     - need: "From a shell: one metakernel and its kernels, without prompts"
       use: "skd get URL -y"
     - need: "From a shell: what changed on the servers for everything skd tracks"
-      use: "skd update to see the available updates, skd update --execute to perform them"
+      use: "skd outdated to see the available updates, skd update to perform them, after showing them and asking once; --yes in scripts"
     - need: "From a shell: whether a tracked metakernel is complete"
-      use: "skd check NAME, exit code as for check()"
+      use: "skd check-local NAME offline, skd check-full NAME also against the server; exit code as for check()"
     - need: "A metakernel from a NAIF or ESA server, with the kernels it lists"
       use: "get(url, yes=True)"
     - need: "The on-disk path of a metakernel skd tracks, from a filename, base name, path or URL"
@@ -92,14 +92,14 @@ skill:
     - "check()'s exit_code is a sum of bits: 1 a kernel missing, 2 an entry does not resolve, 4 differs from the server (only with remote=True). 78 is a configuration error, never a verdict."
     - "The .tm skd writes carries absolute PATH_VALUES, so it works from any working directory."
     - "Warnings go through the spice_kernel_db logger; configure logging to see them."
-    - "skd update without --execute changes nothing: it fetches every tracked .tm, reuses kernel sizes the server gave earlier today (--refresh asks again), and lists the available updates. --execute performs all of them: missing kernels, aliases moved to newer snapshots, and one question about moving archived snapshots to mk/former_versions/."
+    - "skd outdated changes nothing: it fetches every tracked .tm, reuses kernel sizes the server gave earlier today (--refresh asks again), and lists the available updates. skd update shows the same list, asks once, then performs all of them: missing kernels, aliases moved to newer snapshots, and one question about moving archived snapshots to mk/former_versions/. Without a terminal it needs --yes, else it only reports."
     - "Without a terminal skd never prompts: pass -y to get, and a name (plus --server-url when NAIF and ESA both list it) to mission add. browse NAME needs neither and picks ESA when both list the mission."
     - "Pin the release you tested with an upper bound below the next major (for example >=0.30,<1): spice_kernel_db.__all__ is the stability promise."
     - "Use the module-level functions for one call and a KernelDB for several; open it read_only=True for queries."
     - "A tracked name (juice_crema_5_2) is more stable than a URL: get() by URL once, then resolve_metakernel() and check() by name."
     - "Missions whose metakernels exist only in NAIF's PDS archive (CASSINI, MRO, LRO, JUNO, VCO, HYB2 and others) are found by name through the bundled mission registry: skd browse vco works with no setup."
     - "A kernel used by two missions lives once, in <kernel root>/generic_kernels/<NAIF folder>/ for a NAIF generic kernel or <kernel root>/shared/<type>/ for any other, and both mission folders link to it; its locations row has mission 'generic_kernels' or 'shared'. Never delete files there to clean up one mission."
-    - "A NAIF generic kernel (a name listed in NAIF's generic_kernels folders) whose local copy differs in size from the mission's archived copy is reused only if it is exactly the size of NAIF's original; archives only add a label to its comments. Otherwise it is downloaded again. check --remote applies the same rule; plain check never contacts a server."
+    - "A NAIF generic kernel (a name listed in NAIF's generic_kernels folders) whose local copy differs in size from the mission's archived copy is reused only if it is exactly the size of NAIF's original; archives only add a label to its comments. Otherwise it is downloaded again. check-full applies the same rule; check-local never contacts a server."
 
 announcement:
   # Written by docs/_announcement.py from CHANGELOG.md; edit that script, not this block.

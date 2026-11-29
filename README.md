@@ -9,16 +9,18 @@ Browse, get, and manage SPICE kernels and metakernels across NASA and ESA missio
 > mark them):
 >
 > - **Verbs were renamed:** `list` → `show`, `metakernels`/`mk` → `ls`,
->   `resolve` and `aliases` → `which`, `duplicates` → `stats`, `verify` → `check`,
->   `prune` → `clean`. The old names still run, print a one-line note, and go
+>   `resolve` and `aliases` → `which`, `duplicates` → `stats`, `verify` → `check-local`,
+>   `prune` → `clean`; since 0.32 `check` → `check-local` and `check --remote` →
+>   `check-full`. The old names still run, print a one-line note, and go
 >   away in 1.0.
-> - **`update` walks every tracked metakernel** and reports; it downloads only
->   with `--execute`. `get <name>` re-fetches one.
+> - **`outdated` walks every tracked metakernel** and reports; `update` shows the
+>   same report, asks once and downloads (since 0.32; before, `update --execute`).
+>   `get <name>` re-fetches one.
 > - **Kernel roots:** the config key is `kernel_dirs = [...]`; one entry is the
 >   normal case, more are allowed (`config add-root`), and a file with the old
 >   `kernel_dir` still loads. Where a download lands is derived from what is
 >   already on disk; there is no download target to configure.
-> - **Scripts can read the exit code:** `check` returns a sum of bits (1 a
+> - **Scripts can read the exit code:** `check-local` and `check-full` return a sum of bits (1 a
 >   kernel missing, 2 an entry does not resolve, 4 differs from the server),
 >   an untracked name is 1, an ambiguous name or root is 2, a broken config
 >   file is 78; a missing argument shows a picker at a terminal and exits 2
@@ -39,7 +41,7 @@ Browse, get, and manage SPICE kernels and metakernels across NASA and ESA missio
 > per-mission dedup flag (also fixed in 0.10.0). Users who only used `scan` and
 > single-kernel lookup (`which` today) are not affected. After updating,
 > remove all symlinks in your kernel directories and re-run
-> `spice-kernel-db update --execute`. See [CHANGELOG.md](https://github.com/michaelaye/spice-kernel-db/blob/main/CHANGELOG.md)
+> `spice-kernel-db update`. See [CHANGELOG.md](https://github.com/michaelaye/spice-kernel-db/blob/main/CHANGELOG.md)
 > for recovery steps.
 
 ## What this tool does

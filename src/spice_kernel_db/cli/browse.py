@@ -280,33 +280,63 @@ def _refetch(db: KernelDB, name: str, **kwargs) -> None:
         print(f"Not fetched: {name} stays as it is.")
 
 
-@app.command(rich_help_panel=ACQUIRE, epilog="See also: get, check",
+RefreshOpt = Annotated[bool, typer.Option(
+    "--refresh",
+    help="Ask the server for every kernel size again (default: reuse the sizes it "
+         "gave earlier today)")]
+
+
+@app.command(rich_help_panel=ACQUIRE, epilog="See also: update, check-full",
+             help="Report what changed on the servers for every tracked metakernel: "
+                  "missing kernels, newer snapshots, archived versions. Writes nothing")
+def outdated(ctx: typer.Context, refresh: RefreshOpt = False) -> list[dict]:
+    with open_db(ctx, read_only=True) as db:
+        report = db.update_all(dry_run=True, verbose=state(ctx).verbose, refresh=refresh)
+    if ctx.info_name == "outdated" and _has_work(report):
+        console.print("[dim]Nothing written: skd update performs these updates.[/dim]")
+    return report
+
+
+def _has_work(report: list[dict]) -> bool:
+    """True when an update would download, move or re-point anything."""
+    return any(row["count"] or row["note"] for row in report if not row["error"])
+
+
+@app.command(rich_help_panel=ACQUIRE, epilog="See also: outdated, get, check-full",
              cls=HiddenArgsCommand,
-             help="Check every tracked metakernel against its server and report "
-                  "the available updates; --execute performs them")
+             help="Perform the available updates of every tracked metakernel, after "
+                  "showing them (what outdated reports) and asking once")
 def update(
     ctx: typer.Context,
     metakernel: Annotated[Optional[str], typer.Argument(hidden=True)] = None,
-    execute: Annotated[bool, typer.Option(
-        "--execute", help="Perform the available updates: download missing kernels, "
-                          "move aliases to newer snapshots, offer to move archived "
-                          "snapshots to former_versions/ (default: report only)")] = False,
-    refresh: Annotated[bool, typer.Option(
-        "--refresh",
-        help="Ask the server for every kernel size again (default: reuse the sizes it "
-             "gave earlier today)")] = False,
-    # The three below serve only the pre-#47 form `update <name>`.
+    yes: Annotated[bool, typer.Option(
+        "-y", "--yes", help="Do not ask; needed when stdin is not a terminal")] = False,
+    refresh: RefreshOpt = False,
+    execute: Annotated[bool, typer.Option("--execute", hidden=True)] = False,
+    # The two below serve only the pre-#47 form `update <name>`.
     mission: Annotated[Optional[str], typer.Option("--mission", hidden=True)] = None,
-    yes: Annotated[bool, typer.Option("-y", "--yes", hidden=True)] = False,
     force: Annotated[bool, typer.Option("--force", hidden=True)] = False,
 ) -> None:
     if metakernel is not None:
         rename_note(f"update {metakernel}", f"get {metakernel}")
         get(ctx, url=metakernel, mission=mission, yes=yes, force=force)
         return
+    if execute:
+        print("note: 'update --execute' is now 'update'; 'outdated' only reports",
+              file=sys.stderr)
+        yes = True
     # No --download-dir here: each metakernel re-fetches into its own root
     # (root_for), and one directory for every root's metakernels would undo that.
-    with open_db(ctx, read_only=not execute) as db:
-        db.update_all(dry_run=not execute, verbose=state(ctx).verbose, refresh=refresh)
-    if not execute:
-        console.print("[dim]Dry run: pass --execute to perform these updates.[/dim]")
+    plan = outdated(ctx, refresh=refresh)
+    if not _has_work(plan):
+        return
+    if not yes:
+        if not _interactive():
+            console.print("[dim]Nothing done: stdin is not a terminal; "
+                          "pass --yes to perform these updates.[/dim]")
+            return
+        if not typer.confirm("Perform these updates?", default=False):
+            console.print("[dim]Nothing done.[/dim]")
+            return
+    with open_db(ctx) as db:
+        db.update_all(dry_run=False, verbose=state(ctx).verbose)

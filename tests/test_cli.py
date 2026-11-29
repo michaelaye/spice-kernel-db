@@ -1218,7 +1218,7 @@ class TestOneResolver:
     SOURCE = "https://example.com/mk/juice_crema_5_2_v473_20260819_001.tm"
     FORMS = ["absolute path", "registry filename", "base name",
              "base name without .tm", "source url"]
-    COMMANDS = [("show",), ("check",), ("verify",), ("which", "--metakernel")]
+    COMMANDS = [("show",), ("check-local",), ("verify",), ("which", "--metakernel")]
 
     @pytest.fixture
     def tracked(self, tmp_path):
@@ -1340,7 +1340,7 @@ class TestOneResolver:
         assert "v470" in err and "v471" in err and "Traceback" not in err
 
     # C5
-    @pytest.mark.parametrize("command", [("show",), ("check",), ("rm",), ("rewrite",)],
+    @pytest.mark.parametrize("command", [("show",), ("check-local",), ("rm",), ("rewrite",)],
                              ids=" ".join)
     def test_missing_argument_without_tty_exits_2(self, tracked, capsys, command):
         assert tracked.run(*command) == 2
@@ -1360,11 +1360,11 @@ class TestVerbTree:
     """#47: one verb per job in four help panels; every old name is a hidden
     alias that prints its rename note; scan never prompts."""
 
-    NEW_VERBS = {"browse", "get", "update", "ls", "show", "which", "coverage", "stats",
-                 "check", "doctor", "scan", "import", "rewrite", "rm", "clean", "dedup",
+    NEW_VERBS = {"browse", "get", "outdated", "update", "ls", "show", "which", "coverage",
+                 "stats", "check-local", "check-full", "doctor", "scan", "import", "rewrite", "rm", "clean", "dedup",
                  "reset", "mission", "config"}
     OLD_VERBS = {"list", "metakernels", "mk", "resolve", "aliases", "duplicates",
-                 "prune", "verify"}
+                 "prune", "verify", "check"}
 
     @pytest.fixture
     def tracked(self, tmp_path):
@@ -1451,7 +1451,8 @@ class TestVerbTree:
 
         def mk_help(name: str) -> str:
             return next(p.help for p in visible[name].params if p.name == "metakernel")
-        assert mk_help("coverage") == mk_help("check") == mk_help("show")
+        assert (mk_help("coverage") == mk_help("check-local") == mk_help("check-full")
+                == mk_help("show"))
 
         update = visible["update"]
         # typer.Context, not click: Typer 0.29 vendors Click, and CI has no click.
@@ -1471,7 +1472,8 @@ class TestVerbTree:
         (("duplicates",), ("stats",)),
         (("prune",), ("clean", "--locations")),
         (("prune", "--orphan-symlinks"), ("clean", "--symlinks")),
-        (("verify", "juice_crema_5_2.tm"), ("check", "juice_crema_5_2.tm")),
+        (("verify", "juice_crema_5_2.tm"), ("check-local", "juice_crema_5_2.tm")),
+        (("check", "juice_crema_5_2.tm"), ("check-local", "juice_crema_5_2.tm")),
     ], ids=lambda p: " ".join(p))
     def test_old_names_run_with_a_note(self, tracked, capsys, old, new):
         new_rc = tracked.run(*new)
@@ -1552,9 +1554,9 @@ class TestVerbTree:
                    return_value=Probe(ProbeResult.ABSENT, "HTTP 404")), \
              patch("spice_kernel_db.db.download_kernels_parallel",
                    side_effect=AssertionError("update downloaded without --execute")) as dl:
-            assert tracked.run("update") == 0
+            assert tracked.run("outdated") == 0
         out = capsys.readouterr().out
-        assert "dry run" in out and "gone.tm" in out and "source gone (HTTP 404)" in out
+        assert "outdated: all tracked" in out and "gone.tm" in out and "source gone (HTTP 404)" in out
         assert not (tracked.tmp / "kernels" / "JUICE").exists()
         db = KernelDB(tracked.db_path, read_only=True)
         try:
@@ -1568,9 +1570,28 @@ class TestVerbTree:
                    return_value=Probe(ProbeResult.ABSENT, "HTTP 404")), \
              patch("spice_kernel_db.db.download_kernels_parallel",
                    return_value=([], [])) as dl:
-            assert tracked.run("update", "--execute") == 0
+            assert tracked.run("update", "--yes") == 0
         assert dl.call_count == 1
         assert [t[2] for t in dl.call_args.args[0]] == ["new.tpc"]
+
+    def test_update_without_a_terminal_needs_yes(self, tracked, capsys):
+        """update performs, so with nobody to ask it reports and stops; --execute still acts."""
+        def fetch(url, *a, **k):
+            return ("\\begindata\nPATH_VALUES = ( '..' )\nPATH_SYMBOLS = ( 'K' )\n"
+                    "KERNELS_TO_LOAD = ( '$K/pck/pck00011.tpc' '$K/pck/new.tpc' )\n"
+                    "\\begintext\n"), url
+
+        with patch("spice_kernel_db.db._fetch_metakernel", side_effect=fetch), \
+             patch("spice_kernel_db.db.query_remote_sizes",
+                   side_effect=lambda urls, **k: {u: 16 if "pck00011" in u else 5 for u in urls}), \
+             patch("spice_kernel_db.db.download_kernels_parallel",
+                   return_value=([], [])) as dl:
+            assert tracked.run("update") == 0
+            assert dl.call_count == 0
+            assert "pass --yes" in capsys.readouterr().out
+            assert tracked.run("update", "--execute") == 0
+            assert dl.call_count == 1
+            assert "'update --execute' is now 'update'" in capsys.readouterr().err
 
     # C62, C63, C65
     def test_update_asks_for_sizes_once_a_day(self, tracked, capsys):
@@ -1592,12 +1613,12 @@ class TestVerbTree:
         with patch("spice_kernel_db.db._fetch_metakernel", side_effect=fetch), \
              patch("spice_kernel_db.db.query_remote_sizes", side_effect=query), \
              patch("spice_kernel_db.db.download_kernels_parallel", return_value=([], [])):
-            assert tracked.run("update") == 0
-            assert tracked.run("update") == 0
+            assert tracked.run("outdated") == 0
+            assert tracked.run("outdated") == 0
             assert "1 from today's cache, 0 asked" in capsys.readouterr().out
             entries.append("$K/pck/new.tpc")  # a new version lists one more kernel
-            assert tracked.run("update") == 0
-            assert tracked.run("update", "--refresh") == 0
+            assert tracked.run("outdated") == 0
+            assert tracked.run("outdated", "--refresh") == 0
             assert tracked.run("get", "juice_crema_5_2", "--yes") == 0
         assert asked == [[old], [new], [new, old], [new, old]]
         cache = json.loads((tracked.tmp / "remote_sizes.json").read_text())
@@ -1614,12 +1635,12 @@ class TestVerbTree:
              patch("spice_kernel_db.db.query_remote_sizes",
                    # the local pck00011.tpc is 16 bytes; a different size would be re-downloaded
                    side_effect=lambda urls, **k: {u: 16 if "pck00011" in u else 2048 for u in urls}):
-            assert tracked.run("update") == 0
+            assert tracked.run("outdated") == 0
             out = capsys.readouterr().out
             assert "Fetching" not in out and "Metakernel:" not in out
             assert "new.tpc" in out and "2.0 KB" in out
             assert "pck00011.tpc" not in out  # in the database, so not listed
-            assert tracked.run("-v", "update") == 0
+            assert tracked.run("-v", "outdated") == 0
             out = capsys.readouterr().out
             assert "Fetching" in out and "Metakernel:" in out and "pck00011.tpc" in out
 
@@ -1677,7 +1698,7 @@ class TestVerbTree:
             assert tracked.run("import", str(tracked.untracked), "--mission", "JUICE") == 0
         out = capsys.readouterr().out
         assert "Tracked on_disk.tm (JUICE): 1/1 kernels" in out
-        assert tracked.run("check", "on_disk.tm") == 0
+        assert tracked.run("check-local", "on_disk.tm") == 0
         assert tracked.run("ls") == 0
         assert "on_disk.tm" in capsys.readouterr().out
 
@@ -1792,29 +1813,29 @@ class TestCheckVerdicts:
 
     # C9
     def test_exit_bits(self, tree, capsys):
-        assert tree.run("check", tree.mk) == 0
-        assert tree.run("check", tree.mk, "--remote", server_sizes=tree.sizes) == 0
+        assert tree.run("check-local", tree.mk) == 0
+        assert tree.run("check-full", tree.mk, server_sizes=tree.sizes) == 0
 
         # a size that disagrees with the database: present, does not resolve
         (tree.kdir / "a.tls").write_bytes(b"x" * 11)
-        assert tree.run("check", tree.mk) == 2
+        assert tree.run("check-local", tree.mk) == 2
         assert "SIZE_MISMATCH" in capsys.readouterr().out
         (tree.kdir / "a.tls").write_bytes(b"x" * 10)
 
         # the server disagrees: bit 4 alone
-        assert tree.run("check", tree.mk, "--remote",
+        assert tree.run("check-full", tree.mk,
                         server_sizes={"a.tls": 99, "b.tls": 20}) == 4
 
         # b gone from disk: missing (1), and with the server disagreeing on a: 5
         (tree.kdir / "b.tls").unlink()
-        assert tree.run("check", tree.mk) == 1
-        assert tree.run("check", tree.mk, "--remote",
+        assert tree.run("check-local", tree.mk) == 1
+        assert tree.run("check-full", tree.mk,
                         server_sizes={"a.tls": 99, "b.tls": 20}) == 5
 
     # C10
     def test_three_lines_always(self, tree, capsys):
         (tree.kdir / "b.tls").unlink()
-        tree.run("check", tree.mk)
+        tree.run("check-local", tree.mk)
         out = capsys.readouterr().out
         assert "✗ present" in out and "1 missing" in out
         assert "✓ resolves" in out
@@ -1822,16 +1843,22 @@ class TestCheckVerdicts:
 
     # C11
     def test_remote_is_opt_in(self, tree, capsys):
-        assert tree.run("check", tree.mk, "--hash") == 0      # no server contact
-        assert tree.run("check", tree.mk, "--spice") == 2
-        assert "needs --remote" in capsys.readouterr().err
-        assert tree.run("check", tree.mk, "--full") == 2       # the old flag is gone
+        assert tree.run("check-local", tree.mk, "--hash") == 0      # no server contact
+        assert tree.run("check-local", tree.mk, "--spice") == 2     # check-full only
+        assert tree.run("check-local", tree.mk, "--remote") == 2    # that is check-full
+        assert tree.run("check", tree.mk, "--full") == 2            # the old flag is gone
+
+    def test_old_check_forms_name_the_new_verb(self, tree, capsys):
+        assert tree.run("check", tree.mk) == 0
+        assert "note: 'check' is now 'check-local'" in capsys.readouterr().err
+        assert tree.run("check", tree.mk, "--remote", server_sizes=tree.sizes) == 0
+        assert "note: 'check --remote' is now 'check-full'" in capsys.readouterr().err
 
     # C12
     def test_verify_alias(self, tree, capsys):
         assert tree.run("verify", tree.mk, "--deep") == 0
         captured = capsys.readouterr()
-        assert "'verify' is now 'check'" in captured.err
+        assert "'verify' is now 'check-local'" in captured.err
         assert "✓ present" in captured.out
         tree.run("--help")
         assert "verify" not in capsys.readouterr().out
@@ -1848,7 +1875,7 @@ class TestCheckVerdicts:
 
     def test_json(self, tree, capsys):
         (tree.kdir / "b.tls").unlink()
-        assert tree.run("check", tree.mk, "--json") == 1
+        assert tree.run("check-local", tree.mk, "--json") == 1
         doc = json.loads(capsys.readouterr().out)
         assert doc["exit_code"] == 1 and doc["present"]["missing"] == ["$K/lsk/b.tls"]
         assert [v["ok"] for v in doc["verdicts"]] == [False, True, None]

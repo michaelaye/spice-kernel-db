@@ -189,7 +189,7 @@ def _show_default_summary() -> None:
     if rows:
         console.print(_metakernel_table(rows, index_style="dim"))
         console.print(
-            "\n[dim]Use 'spice-kernel-db check <filename>' to verify kernel availability.\n"
+            "\n[dim]Use 'spice-kernel-db check-local <filename>' to verify kernel availability.\n"
             "Use 'spice-kernel-db which <kernel>' to get a kernel's local path.\n"
             "Use 'spice-kernel-db get <filename>' to fetch its latest version.\n"
             "Run 'spice-kernel-db --help' for all commands.[/dim]\n"

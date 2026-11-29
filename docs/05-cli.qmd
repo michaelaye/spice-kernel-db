@@ -11,7 +11,7 @@ The root options come before the command: `skd [--db PATH] [-v] COMMAND ...`. `-
 
 ## Naming a metakernel
 
-Every command that takes a metakernel (`show`, `check`, `coverage`, `rewrite`, `rm`, `which --metakernel`) resolves the argument the same way. `get` resolves a name that is not a URL against the tracked metakernels first. Any of these forms names the same tracked file:
+Every command that takes a metakernel (`show`, `check-local`, `check-full`, `coverage`, `rewrite`, `rm`, `which --metakernel`) resolves the argument the same way. `get` resolves a name that is not a URL against the tracked metakernels first. Any of these forms names the same tracked file:
 
 | Form | Example |
 |:---|:---|
@@ -39,14 +39,14 @@ The configuration holds an ordered list of kernel roots: `kernel_dirs` in the `[
 |:---|:---|
 | `get` | Downloads into the root that already holds the metakernel (a re-fetch) or its mission; with one root, that root. When several roots could take a new mission, it lists them and asks at a terminal, and exits 2 in a script; `--download-dir` names the root explicitly. |
 | `scan` | With no directory, scans every root in turn and skips a root that does not exist, saying so. With a directory, scans just that one. `--archive` moves files into the root that holds their mission, asking the same way when none does. |
-| `which`, `check` | Resolve against every file the database knows, so a kernel that lives in any scanned root is found. |
+| `which`, `check-local`, `check-full` | Resolve against every file the database knows, so a kernel that lives in any scanned root is found. |
 | `dedup` | Plans over every location in the database, so a kernel in one root and its identical twin in another are linked. |
 
 `dedup` keeps a copy in the `generic` mission when there is one and otherwise the first path in sort order. The order of the roots plays no part, so run `skd dedup` without `--execute` first and read the plan.
 
 A root is only searched once it has been scanned. After `skd config add-root <dir>`, run `skd scan` to index it.
 
-The mission of a file found under a root is the first directory below the root. A file directly in a root, or in a type directory such as `mk` or `spk`, gets its mission from the filename alone. Outside every root the mission is guessed from the path as before. A tracked metakernel keeps the mission in its registry row: `check`, `rewrite` and `coverage` read it from there and never guess it from the path again.
+The mission of a file found under a root is the first directory below the root. A file directly in a root, or in a type directory such as `mk` or `spk`, gets its mission from the filename alone. Outside every root the mission is guessed from the path as before. A tracked metakernel keeps the mission in its registry row: `check-local`, `check-full`, `rewrite` and `coverage` read it from there and never guess it from the path again.
 
 Edit the list with `skd config add-root <dir>` and `skd config remove-root <dir>` (see [`config`](#config)). From Python, use `kernel_roots()`, `add_root()` and `remove_root()` ([API](index.qmd#public-api)).
 
@@ -58,13 +58,15 @@ The last column says what changed with the rename in issue #47. The old names ar
 |:---|:---|:---|:---|
 | `browse [mission]` | acquire | Lists the metakernels on a mission's server. | unchanged |
 | `get <mk>` | acquire | Downloads a metakernel and the kernels it needs that are missing. | also re-fetches a tracked metakernel from its source |
-| `update` | acquire | Re-fetches every tracked metakernel from its source and reports what is missing; `--execute` downloads. | now walks all tracked metakernels, dry run by default |
+| `outdated` | acquire | Re-fetches every tracked metakernel from its source and reports what is missing. Writes nothing. | new in 0.32 (was `update` without `--execute`) |
+| `update` | acquire | Shows what `outdated` shows, asks once, then performs it. | walks all tracked metakernels; acts since 0.32 |
 | `ls [mission]` | inspect | Lists the tracked metakernels. | renamed |
 | `show <mk>` | inspect | Registry details of a metakernel and the kernels it lists. | renamed, two commands merged |
 | `which <kernel>` | inspect | Local path of a kernel, and every filename its content is known under. | renamed, two commands merged |
 | `coverage <body>` | inspect | SPK coverage of a body in a metakernel. | unchanged |
 | `stats` | inspect | Database statistics, then the duplicate kernels. | now includes the duplicate report |
-| `check <mk>` | inspect | Three verdicts: present, resolves, matches remote. | unchanged since #46 |
+| `check-local <mk>` | inspect | Offline verdicts: present, resolves. | renamed from `check` in 0.32 |
+| `check-full <mk>` | inspect | `check-local` plus: matches the server. | renamed from `check --remote` in 0.32 |
 | `doctor` | inspect | Database health: poisoned rows, files gone from disk. | unchanged since #46 |
 | `scan [dir]` | maintain | Indexes every kernel file under a directory, or under every kernel root when none is given. | never prompts; directory optional since #48 |
 | `import <mk-file>` | maintain | Tracks a metakernel that is already on disk; `--unofficial` marks one assembled locally. | new |
@@ -226,39 +228,45 @@ skd get juice_crema_2_0_ops_v200.tm --mission JUICE -y
 If both the live and `former_versions/` URLs 404, the error names both attempted URLs so you can diagnose archive layouts that don't follow this convention. If the server does not answer at all, `get` says so and exits 1 instead of reporting the file as missing.
 
 
-## `update`
+## `outdated` and `update`
 
-Check every tracked metakernel against its server and report the available updates: missing kernels, aliases with a newer snapshot, snapshots the server archived. Each run fetches every `.tm`; the kernel sizes are asked once per day and cached. Nothing is written unless you pass `--execute`, which performs all of them.
+`outdated` checks every tracked metakernel against its server and reports the available updates: missing kernels, aliases with a newer snapshot, snapshots the server archived. It writes nothing. `update` shows the same report, asks once, and then performs all of it. Each run fetches every `.tm`; the kernel sizes are asked once per day and cached.
 
 ```bash
-skd update [--execute] [--refresh]
+skd outdated [--refresh]
+skd update [--yes] [--refresh]
 ```
 
 | Option | Description |
 |--------|-------------|
-| `--execute` | Perform the available updates: download the missing kernels and move each alias to its newer snapshot. Moving archived snapshots into `mk/former_versions/` is asked once. Default: report only. `--execute` is the confirmation; there is no per-metakernel prompt. |
+| `--yes`, `-y` | (`update`) Do not ask. Without a terminal, `update` needs it; otherwise it reports and does nothing. |
 | `--refresh` | Ask the server for every kernel size again, instead of reusing the sizes it gave earlier today. |
 
-`update` asks the server for each kernel's size once per calendar day. The answers are kept in `remote_sizes.json` next to the database, and every later `update` that day reuses them, which turns hundreds of size requests into none. A kernel the server has not been asked about today, for example one that a new metakernel version adds, is still asked. Each metakernel's `.tm` file is fetched on every run, so a new version is always noticed. `get` and `check --remote` never use the cache. Deleting `remote_sizes.json` is always safe.
+`update` downloads the missing kernels and moves each alias to its newer snapshot. Moving archived snapshots into `mk/former_versions/` is asked once more, separately. There is no per-metakernel prompt. `update --execute`, the form before 0.32, still works: it prints a note and acts as `update --yes`.
+
+Both ask the server for each kernel's size once per calendar day. The answers are kept in `remote_sizes.json` next to the database, and every later run that day reuses them, which turns hundreds of size requests into none. `update`'s report and its downloads share one day's answers. A kernel the server has not been asked about today, for example one that a new metakernel version adds, is still asked. Each metakernel's `.tm` file is fetched on every run, so a new version is always noticed. `get` and `check-full` never use the cache. Deleting `remote_sizes.json` is always safe.
 
 Each metakernel re-fetches into the root that holds it (see [Several kernel roots](#several-kernel-roots)), so there is no `--download-dir`; one directory for metakernels from several roots would undo that. `get <name>` takes it for a single metakernel.
 
-`--mission`, `-y` and `--force` are hidden from `--help` and have no effect on the walk. They exist for the deprecated one-argument form described under [Renamed commands](#renamed-commands).
+`--mission` and `--force` are hidden from `update --help` and have no effect on the walk. They exist for the deprecated one-argument form described under [Renamed commands](#renamed-commands).
 
 ```bash
 # What is missing across everything I track? Nothing is written.
+skd outdated
+
+# Show it, confirm, download all of it
 skd update
 
-# Download all of it
-skd update --execute
+# The same from cron or a script
+skd update --yes
 ```
 
-For each tracked metakernel, `update` fetches it from its source URL and checks which of its kernels are in the database. A progress bar shows how far the walk is, with the metakernel being checked named on the line below, and disappears when it ends. With `--execute` the missing kernels are downloaded, with a download bar, and the directories the metakernel points at are re-indexed. The output is one summary table, one row per metakernel, with the count of missing kernels (dry run) or downloaded kernels (`--execute`) and their total size. In a dry run each missing kernel is listed with its size under its metakernel; a complete metakernel takes one row. A line under the table says how many sizes came from today's cache, and a dry run ends with `Dry run: pass --execute to perform these updates.`
+For each tracked metakernel, `outdated` fetches it from its source URL and checks which of its kernels are in the database. A progress bar shows how far the walk is, with the metakernel being checked named on the line below, and disappears when it ends. The output is one summary table, one row per metakernel, with the count of missing kernels and their total size; each missing kernel is listed with its size under its metakernel, and a complete metakernel takes one row. A line under the table says how many sizes came from today's cache. After the confirmation, `update` downloads the missing kernels with a download bar, re-indexes the directories the metakernels point at, and prints the same table with the counts of downloaded kernels.
 
-`skd -v update` also prints each metakernel's full status table, the one `get` shows, before the summary.
+`skd -v outdated` (and `-v update`) also prints each metakernel's full status table, the one `get` shows, before the summary.
 
 ```text
-                                      update: all tracked metakernels (dry run)
+                                      outdated: all tracked metakernels      
 ┏━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━┳━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃ Mission     ┃ Metakernel                             ┃ Missing ┃    Size ┃ Note                                    ┃
 ┡━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━╇━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
@@ -274,8 +282,8 @@ Kernel sizes: 1515 from today's cache, 0 asked the server (--refresh asks for al
 Dry run: pass --execute to perform these updates.
 ```
 
-- An alias is a symlink such as `bc_stp.tm` that points at a versioned snapshot such as `bc_stp_v434_20261024_001.tm`. `update` compares it with the server's `mk/` listing. When the server lists a newer snapshot of that name, the dry run notes `update available: <old> → <new>` together with the kernels the new version would need. `--execute` fetches the new snapshot and points the alias at it, without asking. An alias that is current gets no row.
-- NAIF and ESA move a versioned snapshot to `mk/former_versions/` once a newer one is out. `update` finds it there, notes `archived on the server` and still checks its kernels. When no alias points at the snapshot any more (counting the alias updates of the same run), `--execute` asks once, for all such snapshots, whether to move the local copies to `mk/former_versions/` as well. They keep working there, since their `PATH_VALUES` are absolute. A yes moves each file and its registry row, and downloads what the snapshot is missing; a no leaves them in `mk/` with the note `kept in mk/`. In Python, `update_all(archive=True)` or `archive=False` answers the question in advance.
+- An alias is a symlink such as `bc_stp.tm` that points at a versioned snapshot such as `bc_stp_v434_20261024_001.tm`. `update` compares it with the server's `mk/` listing. When the server lists a newer snapshot of that name, `outdated` notes `update available: <old> → <new>` together with the kernels the new version would need. `update` fetches the new snapshot and points the alias at it, with no further question. An alias that is current gets no row.
+- NAIF and ESA move a versioned snapshot to `mk/former_versions/` once a newer one is out. `update` finds it there, notes `archived on the server` and still checks its kernels. When no alias points at the snapshot any more (counting the alias updates of the same run), `update` asks once, for all such snapshots, whether to move the local copies to `mk/former_versions/` as well. They keep working there, since their `PATH_VALUES` are absolute. A yes moves each file and its registry row, and downloads what the snapshot is missing; a no leaves them in `mk/` with the note `kept in mk/`. In Python, `update_all(archive=True)` or `archive=False` answers the question in advance.
 - A row with no stored source URL is fetched from the mission's `mk/` URL plus the filename. If the mission has no `mk/` URL, the row gets a note in the summary table.
 - A source that answers 403, 404 or 410 and has no copy in `former_versions/` either gets a note in the summary table (`source gone (HTTP 404): skd clean --registry`) and the walk goes on. The exit code stays 0.
 - A source that cannot be reached at all is noted the same way and does not stop the walk.
@@ -435,50 +443,54 @@ skd stats
 
 The statistics are the unique kernels, total locations, total size, number of duplicates, poisoned rows, registered missions, and a breakdown by kernel type.
 
-A **poisoned row** is a kernel that is present on disk but flagged as superseded by content that exists nowhere. Such a kernel is re-downloaded on every `update --execute`. The count is highlighted when non-zero; `scan <directory>` on the directory holding the file repairs it.
+A **poisoned row** is a kernel that is present on disk but flagged as superseded by content that exists nowhere. Such a kernel is re-downloaded on every `update`. The count is highlighted when non-zero; `scan <directory>` on the directory holding the file repairs it.
 
 The duplicate section lists each kernel that exists in two or more locations, largest first and at most 30, showing the paths and missions of every copy, with a total wasted space calculation. It reads `No duplicates found.` when there are none. `dedup` replaces the copies with symlinks.
 
 
-## `check`
+## `check-local` and `check-full`
 
-Check a metakernel. Three questions, each answered on its own line with its own exit bit:
+Check one metakernel. `check-local` never contacts a server; `check-full` does everything `check-local` does and then compares each kernel with the server. Each question is answered on its own line with its own exit bit:
 
 | Verdict | Question | Exit bit | Runs |
 |:---|:---|:---|:---|
-| present | does every kernel the metakernel lists exist on disk? | 1 | always |
-| resolves | does every entry resolve through `PATH_VALUES`/`PATH_SYMBOLS` to the file the database knows (size, with `--hash` also SHA-256), with no traversal, dangling link or ambiguous name? | 2 | always |
-| matches remote | does every kernel's size (with `--hash` also its SHA-256) match the server? | 4 | `--remote` |
+| present | does every kernel the metakernel lists exist on disk? | 1 | both |
+| resolves | does every entry resolve through `PATH_VALUES`/`PATH_SYMBOLS` to the file the database knows (size, with `--hash` also SHA-256), with no traversal, dangling link or ambiguous name? | 2 | both |
+| matches remote | does every kernel's size (with `--hash` also its SHA-256) match the server? | 4 | `check-full` |
+
+`check-local` finds missing files, broken links and paths, and damage since a kernel was recorded, also on a machine with no network. It cannot find a file that was already wrong when it was downloaded; only the server knows that, so use `check-full`. A NAIF generic kernel that differs from the server's copy only by an archive label matches when it is the size of NAIF's original ([how skd decides](03-usage.qmd#how-skd-decides-to-reuse-or-download-a-kernel)).
 
 The exit code is the sum, so a script can read it: `0` all green, `1` a kernel missing, `2` the metakernel does not resolve, `4` a kernel differs from the server, `5` missing plus differs, and so on. The output never collapses into one tick; a verdict that did not run says `not checked`. (Exit 2 is also the code for an ambiguous name or a usage error; those print their reason before any verdict runs. A config file that does not parse exits 78 from every command, so it is never read as a verdict.)
 
 ```bash
-skd check [metakernel] [--remote] [--hash] [--spice] [--json] [--mission NAME]
+skd check-local [metakernel] [--hash] [--json] [--mission NAME]
+skd check-full  [metakernel] [--hash] [--spice] [--json] [--mission NAME]
 ```
 
 | Option | Description |
 |--------|-------------|
 | `metakernel` | Any form in [Naming a metakernel](#naming-a-metakernel). **Omit to pick from the tracked metakernels** at a terminal. |
-| `--remote` | Also compare each kernel's size with the server, one HEAD per kernel. The only network check. A NAIF generic kernel that differs only by an archive label counts as matching when it is the size of NAIF's original ([how skd decides](03-usage.qmd#how-skd-decides-to-reuse-or-download-a-kernel)). |
-| `--hash` | Compare SHA-256 against the database, and with `--remote` against the server (downloads each kernel, slow). |
-| `--spice` | With `--remote`, `furnsh` each local kernel and report what SPICE cannot read (requires spiceypy). |
-| `--json` | The three verdicts and their evidence as JSON, nothing else on stdout. |
+| `--hash` | Compare SHA-256 against the database, and in `check-full` against the server (downloads each kernel, slow). |
+| `--spice` | (`check-full`) `furnsh` each local kernel and report what SPICE cannot read (requires spiceypy). |
+| `--json` | The verdicts and their evidence as JSON, nothing else on stdout. |
 | `--mission` | Preferred mission for kernel resolution |
+
+`check` and `check --remote`, the forms before 0.32, still work: they print a note and run `check-local` and `check-full`.
 
 With the root option `-v`, per-file warnings are printed in full instead of the compact summary.
 
 ```bash
 # At a terminal: pick from the tracked metakernels
-skd check
+skd check-local
 
-# Local verdicts only
-skd check juice_crema_5_2
+# Offline verdicts only
+skd check-local juice_crema_5_2
 
 # Before an analysis run: everything, including the server
-skd check juice_crema_5_2 --remote --hash
+skd check-full juice_crema_5_2 --hash
 
 # In a script
-skd check juice_crema_5_2 --json || echo "exit $?"
+skd check-full juice_crema_5_2 --json || echo "exit $?"
 ```
 
 Per-entry statuses behind the *resolves* verdict (shown as a table only when something is wrong):
@@ -497,9 +509,9 @@ Per-entry statuses behind the *resolves* verdict (shown as a table only when som
 
 The resolved path pins the file. When an entry resolves to a path the database has registered as a location (or to a symlink whose target is one), that location's size and hash are the expectation, whatever other missions or kernel roots call a file by the same name. Two stores can each hold a different `naif0012.tls` without either entry being flagged. Only an unregistered path falls back to the filename, where several active rows give `AMBIGUOUS`.
 
-`check` takes the mission of a tracked metakernel from its registry row, not from its path.
+Both take the mission of a tracked metakernel from its registry row, not from its path.
 
-If the metakernel was fetched from a remote server, `check` also says when a newer version is listed there (one directory listing, nothing downloaded).
+If the metakernel was fetched from a remote server, both also say when a newer version is listed there (one directory listing, nothing downloaded).
 
 
 ## `doctor`
@@ -510,9 +522,9 @@ Database health, nothing per metakernel.
 skd doctor [--json]
 ```
 
-Reports the table counts, poisoned supersession rows (a kernel present on disk but flagged as superseded by content that exists nowhere, so every `update --execute` re-downloads it; `scan <directory>` on the directory holding the file repairs it), kernel locations whose file is gone (`clean --execute` removes them), paths registered under more than one hash and tracked metakernels whose file is gone (`rm <name>`). Exits 1 only on poisoned rows; a missing file or a path with several hashes is listed and does not change the exit code.
+Reports the table counts, poisoned supersession rows (a kernel present on disk but flagged as superseded by content that exists nowhere, so every `update` re-downloads it; `scan <directory>` on the directory holding the file repairs it), kernel locations whose file is gone (`clean --execute` removes them), paths registered under more than one hash and tracked metakernels whose file is gone (`rm <name>`). Exits 1 only on poisoned rows; a missing file or a path with several hashes is listed and does not change the exit code.
 
-A path registered under more than one hash is one file with several `locations` rows, for example a 0-byte row left by an interrupted download beside the row for the real content. `check` reports such a path as `SIZE_MISMATCH` against the wrong row. `scan <directory>` on the directory holding the file keeps the row that matches the file on disk and marks the other rows superseded.
+A path registered under more than one hash is one file with several `locations` rows, for example a 0-byte row left by an interrupted download beside the row for the real content. `check-local` reports such a path as `SIZE_MISMATCH` against the wrong row. `scan <directory>` on the directory holding the file keeps the row that matches the file on disk and marks the other rows superseded.
 
 
 ## `scan`
@@ -587,7 +599,7 @@ skd import ~/spice/JUICE/mk/juice_ops.tm
 #   spice-kernel-db get juice_ops.tm downloads them once the mission's server is configured.
 ```
 
-`import` resolves each entry of the file through its own `PATH_VALUES` and `PATH_SYMBOLS`, registers the kernels that exist on disk, indexes the entries, and adds the registry row with no source URL. It makes no network request. After it, the metakernel works with `show`, `check`, `which --metakernel`, `rewrite` and `coverage`. Use `scan` instead to register a whole directory of kernels.
+`import` resolves each entry of the file through its own `PATH_VALUES` and `PATH_SYMBOLS`, registers the kernels that exist on disk, indexes the entries, and adds the registry row with no source URL. It makes no network request. After it, the metakernel works with `show`, `check-local`, `which --metakernel`, `rewrite` and `coverage`. Use `scan` instead to register a whole directory of kernels.
 
 The registry keeps an `official` flag for each metakernel. It is true unless `--unofficial` is given. Use `--unofficial` for a metakernel built on this machine, such as a subsetter's output or the one planetarypy assembles in `archived_kernels.py`, so that it is not mistaken for one published by an archive.
 
@@ -653,7 +665,7 @@ skd clean [--execute] [--locations] [--symlinks] [--registry] [--delete-files]
 | `--execute` | Actually remove entries. Default: report only. |
 | `--locations` | Kernel locations whose file no longer exists on disk, then kernel rows left with no location. |
 | `--symlinks` | Dangling symlinks under each mission's download tree. The tree is derived from the tracked metakernels (the parent of each `mk/` directory) and walked recursively. These accumulate when an underlying kernel store moves, or after `--locations` removes a location row. |
-| `--registry` | Tracked metakernels whose source URL answers 403, 404 or 410 and that have no copy in the server's `mk/former_versions/` either; a snapshot the server only moved there is kept and named in the output (`update` lists it as archived). Sends one HEAD request per row to its source URL, or to the mission's `mk/` URL plus the filename when no source URL is stored; a row with neither is noted and skipped (`rm` drops it). **The only class that contacts the server.** |
+| `--registry` | Tracked metakernels whose source URL answers 403, 404 or 410 and that have no copy in the server's `mk/former_versions/` either; a snapshot the server only moved there is kept and named in the output (`outdated` lists it as archived). Sends one HEAD request per row to its source URL, or to the mission's `mk/` URL plus the filename when no source URL is stored; a row with neither is noted and skipped (`rm` drops it). **The only class that contacts the server.** |
 | `--delete-files` | With `--registry --execute`: also unlink the `.tm` files on disk. |
 
 Without a class flag, `--locations` and `--symlinks` run, the two classes that need no network. With one or more class flags, only the named classes run, so the classes can be combined.
@@ -871,5 +883,9 @@ Issue #47 renamed most verbs. Each old name still runs. It prints `note: 'old' i
 | `prune [--execute]` | `clean --locations [--execute]` | The alias keeps the old behaviour. `clean` with no class flag also sweeps dangling symlinks. |
 | `prune --metakernels`, `prune --mk` | `clean --registry` | |
 | `prune --orphan-symlinks` | `clean --symlinks` | |
-| `verify <mk>` | `check <mk>` | `--deep` is `--hash`. `--strict` has no equivalent and is ignored with a note. The database-wide report is `doctor`. |
+| `verify <mk>` | `check-local <mk>` | `--deep` is `--hash`. `--strict` has no equivalent and is ignored with a note. The database-wide report is `doctor`. |
 | `update <name>` | `get <name>` | `update` with no argument is now the walk over all tracked metakernels. |
+| `check <mk>` | `check-local <mk>` | 0.32. |
+| `check <mk> --remote` | `check-full <mk>` | 0.32. |
+| `update` (report only) | `outdated` | 0.32. `update` now performs, after asking. |
+| `update --execute` | `update --yes` | 0.32. |

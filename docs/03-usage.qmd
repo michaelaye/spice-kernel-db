@@ -66,7 +66,7 @@ skd config add-root ~/planetarypy_data/spice_kernels
 skd scan
 ```
 
-`config add-root` appends the directory to `kernel_dirs`. `scan` with no argument then indexes every root, and `which`, `check` and `dedup` see the files of both. A kernel that exists in both stores is recorded once and linked by `dedup`. `skd config remove-root <dir>` takes a root out of the list again and leaves its files and database rows alone. See [Several kernel roots](05-cli.qmd#several-kernel-roots) for the details.
+`config add-root` appends the directory to `kernel_dirs`. `scan` with no argument then indexes every root, and `which`, `check-local` and `dedup` see the files of both. A kernel that exists in both stores is recorded once and linked by `dedup`. `skd config remove-root <dir>` takes a root out of the list again and leaves its files and database rows alone. See [Several kernel roots](05-cli.qmd#several-kernel-roots) for the details.
 
 From Python, `add_root(dir)` does the same without a prompt, and `ensure_config(seed_root=dir)` writes a first configuration with `dir` as its root when none exists yet.
 
@@ -351,9 +351,9 @@ The one-call form is `get(url, yes=True)` from `spice_kernel_db`.
 
 ### How skd decides to reuse or download a kernel
 
-`get` and `update` reuse a kernel already on disk only when it is the file the server has. A matching name alone is not enough. `check --remote` judges sizes by the same rule, so the two never disagree.
+`get` and `update` reuse a kernel already on disk only when it is the file the server has. A matching name alone is not enough. `check-full` judges sizes by the same rule, so the two never disagree.
 
-| Situation | `get` / `update` | `check --remote` |
+| Situation | `get` / `update` | `check-full` |
 |:---|:---|:---|
 | No local file of that name | download | MISSING_LOCAL (bad) |
 | Local size equals the server's | reuse | ok (`--hash` also compares content) |
@@ -364,7 +364,7 @@ The one-call form is `get(url, yes=True)` from `spice_kernel_db`.
 
 NAIF's generic kernels (`naif0012.tls`, `pck00010.tpc`, `de403s.bsp`, ...) get the third row because mission archives add a label to their comments: the bytes differ from NAIF's original while the data SPICE loads is the same. skd asks NAIF's `generic_kernels` server for the original's size. A local copy of neither size is truncated or another kernel, and is replaced. If NAIF cannot be reached, nothing is trusted on its name, and the mission's copy is downloaded.
 
-Plain `skd check` never contacts a server. It finds missing files, broken links and paths, and damage since a kernel was recorded, but not a file that was wrong when it was downloaded. Use `check --remote` for that, or `update`, which compares every tracked metakernel.
+`skd check-local` never contacts a server. It finds missing files, broken links and paths, and damage since a kernel was recorded, but not a file that was wrong when it was downloaded. Use `check-full` for that, or `outdated`, which compares every tracked metakernel.
 
 ## Listing tracked metakernels
 
