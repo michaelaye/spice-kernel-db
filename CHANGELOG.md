@@ -56,6 +56,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `outdated` and `update` print their warnings after the progress bar
+  instead of while it is drawn, where they were glued to the metakernel name
+  under the bar or took its place. A kernel whose size differs from the
+  server's is reported once per run, after the bar, in one table: the kernel
+  and its folder, every metakernel that lists it (an alias by its own name),
+  and both sizes. Without a console (scripts, `-v` logs) and from `get`, the
+  same facts come as an outline per kernel.
+
 - A NAIF generic kernel of another size than the mission's copy is reused only
   when it is exactly the size of NAIF's original on `generic_kernels`; a
   truncated or swapped copy is downloaded again instead of being trusted on its

@@ -1926,3 +1926,17 @@ class TestRefetchArchived:
         browse._refetch(db, "snap_v2.tm", yes=False)
         assert db.update_metakernel.call_args.kwargs["archived"] is None
         assert "Not fetched" in capsys.readouterr().out
+
+
+def test_log_lines_follow_a_replaced_stderr(monkeypatch):
+    """A progress bar swaps sys.stderr; warnings must go to the swapped stream, above the bar."""
+    import io
+    import logging
+
+    from spice_kernel_db.cli import logging_to_stderr
+
+    with logging_to_stderr():
+        swapped = io.StringIO()
+        monkeypatch.setattr("sys.stderr", swapped)
+        logging.getLogger("spice_kernel_db").warning("a warning")
+    assert swapped.getvalue() == "a warning\n"

@@ -2097,12 +2097,30 @@ class TestSharedKernels:
         assert owned.is_file() and not owned.is_symlink()
         db.close()
 
+    def test_a_size_mismatch_names_the_metakernel(self, tmp_path, caplog):
+        db, dl, owned = self._setup(tmp_path)
+        with caplog.at_level("WARNING", logger="spice_kernel_db"):
+            self._get(db, dl, remote_size=owned.stat().st_size + 1, dry_run=True)
+        assert "de403s.bsp\n  listed by  near.tm\n  local " in caplog.text
+        assert "→ would be downloaded" in caplog.text
+        db.close()
+
+    def test_update_collects_one_mismatch_per_file_with_its_metakernels(self, tmp_path):
+        """update's walk reports a file once, naming every metakernel that lists it."""
+        db, dl, owned = self._setup(tmp_path)
+        db._mismatch_collect = {}
+        self._get(db, dl, remote_size=owned.stat().st_size + 1, dry_run=True)
+        self._get(db, dl, remote_size=owned.stat().st_size + 1, dry_run=True)
+        [(fname, _, _, mk_files)] = db._mismatch_collect.values()
+        assert fname == "de403s.bsp" and mk_files == ["near.tm", "near.tm"]
+        db.close()
+
     def test_a_size_mismatch_in_a_dry_run_says_it_would_download(self, tmp_path, caplog):
         db, dl, owned = self._setup(tmp_path)
         with caplog.at_level("WARNING", logger="spice_kernel_db"):
             self._get(db, dl, remote_size=owned.stat().st_size + 1, dry_run=True)
-        assert "it would be downloaded" in caplog.text
-        assert "downloading it" not in caplog.text
+        assert "→ would be downloaded" in caplog.text
+        assert "→ downloading" not in caplog.text
         db.close()
 
     def test_a_generic_kernel_matching_neither_size_is_downloaded(self, tmp_path):
@@ -2216,3 +2234,34 @@ class TestRelativeLinks:
         with patch.object(KernelDB, "kernel_roots", new=[dl]):
             assert db.prune_orphan_symlinks(dry_run=True) == []
         db.close()
+
+
+def test_held_warnings_come_after_the_block(caplog):
+    """update's walk holds warnings while its bar is drawn, then emits them in order."""
+    from spice_kernel_db.db import _held_warnings, logger
+
+    with caplog.at_level("WARNING", logger="spice_kernel_db"):
+        with _held_warnings(True):
+            logger.warning("first")
+            logger.warning("second")
+            assert caplog.text == ""
+        assert caplog.text.index("first") < caplog.text.index("second")
+        caplog.clear()
+        with _held_warnings(False):
+            logger.warning("now")
+            assert "now" in caplog.text
+
+
+def test_mismatch_text_is_an_outline():
+    from spice_kernel_db.db import _mismatch_text
+
+    text = _mismatch_text("naif0012.tls", ["bc_map.tm", "bc_mtp.tm", "bc_map.tm"],
+                          "/k/naif0012.tls", 16483, 5257, dry_run=True)
+    assert text.splitlines() == [
+        "naif0012.tls",
+        "  listed by  bc_map.tm",
+        "             bc_mtp.tm",
+        "  local      16,483 bytes  /k/naif0012.tls",
+        "  server      5,257 bytes  → would be downloaded",
+    ]
+    assert text.endswith("\n")  # a blank line between entries

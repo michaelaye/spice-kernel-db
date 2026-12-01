@@ -17,6 +17,7 @@ from __future__ import annotations
 from typing import NamedTuple
 
 import http.client
+import contextlib
 import logging
 import os
 import shutil
@@ -454,6 +455,56 @@ def _warn_if_renamed(warnings: list[str], filename: str, hit: dict) -> None:
         )
 
 
+def _mismatch_text(
+    filename: str, mk_files: list[str], local: str, local_size: int,
+    remote_size: int | None, dry_run: bool,
+) -> str:
+    """A size-mismatch warning as an outline: the kernel, the metakernels listing it, the sizes.
+
+    ::
+
+        naif0012.tls
+          listed by  bc_map.tm
+                     bc_mtp.tm
+          local      6,483 bytes  /data/CASSINI/lsk/naif0012.tls
+          server     5,257 bytes  → would be downloaded
+    """
+    names = list(dict.fromkeys(mk_files))
+    action = "would be downloaded" if dry_run else "downloading"
+    lines = [filename, f"  listed by  {names[0]}"]
+    lines += [f"             {name}" for name in names[1:]]
+    sizes = [f"{local_size:,}", f"{remote_size:,}"]
+    width = max(len(s) for s in sizes)
+    lines.append(f"  local      {sizes[0]:>{width}} bytes  {local}")
+    lines.append(f"  server     {sizes[1]:>{width}} bytes  → {action}")
+    return "\n".join(lines) + "\n"
+
+
+@contextlib.contextmanager
+def _held_warnings(hold: bool):
+    """Hold the ``spice_kernel_db`` logger's records inside the block and emit them after it.
+
+    Used around a live progress bar: a message printed while the bar redraws can take the
+    place of the line under the bar. With *hold* false the block runs unchanged.
+    """
+    if not hold:
+        yield
+        return
+    held: list[logging.LogRecord] = []
+
+    def keep(record: logging.LogRecord) -> bool:
+        held.append(record)
+        return False
+
+    logger.addFilter(keep)
+    try:
+        yield
+    finally:
+        logger.removeFilter(keep)
+        for record in held:
+            logger.handle(record)
+
+
 class _WalkProgress(Progress):
     """A progress bar with the item in work on a second line (#57).
 
@@ -690,6 +741,33 @@ class KernelDB:
 
     def _columns(self, table: str) -> set[str]:
         return {r[1] for r in self.con.execute(f"PRAGMA table_info({table})").fetchall()}
+
+    def _mismatch_table(self, mismatches: dict, dry_run: bool) -> Table:
+        """The kernels whose local size differs from the server's, one row each (on a console).
+
+        The kernel name is bold with its folder below it, relative to its kernel root; the
+        metakernels that list it come one per line; the sizes are human-readable.
+        """
+        action = "update replaces them" if dry_run else "replacing them"
+        table = Table(title=f"Size differs from the server ({action})",
+                      title_style="bold yellow", show_lines=True)
+        table.add_column("Kernel", overflow="fold")
+        table.add_column("Listed by", style="dim", overflow="fold")
+        table.add_column("Local", justify="right", no_wrap=True)
+        table.add_column("Server", justify="right", no_wrap=True)
+        for local, (fname, local_size, remote_size, mk_files) in mismatches.items():
+            folder = Path(local).parent
+            for root in map(Path, self.kernel_roots):
+                if folder.is_relative_to(root):
+                    folder = folder.relative_to(root)
+                    break
+            table.add_row(
+                Text.assemble((fname, "bold"), "\n", (f"{folder}/", "dim")),
+                "\n".join(dict.fromkeys(mk_files)),
+                _format_size(local_size),
+                _format_size(remote_size) if remote_size is not None else "?",
+            )
+        return table
 
     def _show(self, *renderables) -> None:
         """Print rich renderables or markup to the caller's console, if any."""
@@ -3422,11 +3500,16 @@ class KernelDB:
                         filenames[i], local_size, sizes.get(kernel_urls[i]),
                     )
                 elif verdict == "mismatch":
-                    logger.warning(
-                        "%s: the copy at %s is %d bytes, the server's is %d; %s.",
-                        filenames[i], local, local_size, sizes.get(kernel_urls[i]),
-                        "it would be downloaded" if dry_run else "downloading it",
-                    )
+                    mk_file = alias_filename or mk_filename
+                    collect = getattr(self, "_mismatch_collect", None)
+                    if collect is not None:  # update_all reports these after its walk
+                        collect.setdefault(
+                            local, (filenames[i], local_size, sizes.get(kernel_urls[i]), [])
+                        )[3].append(mk_file)
+                    else:
+                        logger.warning(_mismatch_text(
+                            filenames[i], [mk_file], local, local_size,
+                            sizes.get(kernel_urls[i]), dry_run))
                     found_indices.remove(i)
                     missing_indices.append(i)
             missing_indices.sort()
@@ -4012,7 +4095,12 @@ class KernelDB:
         # A live bar while the metakernels are checked, the current one named on
         # the line below (#57); a download bar nests inside it. --verbose prints
         # each metakernel's full status table.
-        with _WalkProgress(
+        # Warnings are held while the bar is drawn and printed after it, so the bar
+        # and the name under it stay readable on a terminal. A kernel whose size
+        # differs from the server's is reported once, naming every metakernel that
+        # lists it.
+        self._mismatch_collect = {}
+        with _held_warnings(self.console is not None), _WalkProgress(
             SpinnerColumn(),
             TextColumn("[progress.description]{task.description}"),
             BarColumn(),
@@ -4081,6 +4169,13 @@ class KernelDB:
                     entry["error"] = f"could not reach the source: {e}"
                 report.append(entry)
                 progress.advance(task_id)
+        mismatches, self._mismatch_collect = self._mismatch_collect, None
+        if mismatches and self.console is not None:
+            self._show(self._mismatch_table(mismatches, dry_run))
+        else:
+            for local, (fname, local_size, remote_size, mk_files) in mismatches.items():
+                logger.warning(_mismatch_text(fname, mk_files, local, local_size,
+                                              remote_size, dry_run))
 
         # The offer to archive locally (#58): only snapshots no alias points at
         # now. A dry run counts the alias updates it reported as done.

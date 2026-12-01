@@ -95,6 +95,26 @@ def exit_code(exc: BaseException) -> int | None:
     return None
 
 
+class _CurrentStderrHandler(logging.StreamHandler):
+    """A StreamHandler that writes to whatever ``sys.stderr`` is at the moment of each message.
+
+    A progress bar replaces ``sys.stderr`` while it is drawn, so that text printed meanwhile
+    lands above the bar. A handler holding the original stream wrote into the bar's line
+    instead, gluing a warning to the metakernel name drawn under the bar.
+    """
+
+    def __init__(self) -> None:
+        super().__init__(sys.stderr)
+
+    @property
+    def stream(self):
+        return sys.stderr
+
+    @stream.setter
+    def stream(self, value) -> None:
+        pass
+
+
 @contextmanager
 def logging_to_stderr() -> Iterator[None]:
     """For one CLI run, print the library's warnings as bare lines on stderr.
@@ -119,7 +139,7 @@ def logging_to_stderr() -> Iterator[None]:
     >>> with logging_to_stderr():
     ...     app()  # the host's Typer app
     """
-    handler = logging.StreamHandler(sys.stderr)
+    handler = _CurrentStderrHandler()
     handler.setFormatter(logging.Formatter("%(message)s"))
     _LOG.addHandler(handler)
     try:
