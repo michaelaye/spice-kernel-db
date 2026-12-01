@@ -292,14 +292,15 @@ RefreshOpt = Annotated[bool, typer.Option(
 def outdated(ctx: typer.Context, refresh: RefreshOpt = False) -> list[dict]:
     with open_db(ctx, read_only=True) as db:
         report = db.update_all(dry_run=True, verbose=state(ctx).verbose, refresh=refresh)
-    if ctx.info_name == "outdated" and _has_work(report):
+    if ctx.info_name == "outdated" and _rows_with_work(report):
         console.print("[dim]Nothing written: skd update performs these updates.[/dim]")
     return report
 
 
-def _has_work(report: list[dict]) -> bool:
-    """True when an update would download, move or re-point anything."""
-    return any(row["count"] or row["note"] for row in report if not row["error"])
+def _rows_with_work(report: list[dict]) -> set[str]:
+    """The metakernels an update would download for, move or re-point."""
+    return {row["filename"] for row in report
+            if (row["count"] or row["note"]) and not row["error"]}
 
 
 @app.command(rich_help_panel=ACQUIRE, epilog="See also: outdated, get, check-full",
@@ -328,7 +329,8 @@ def update(
     # No --download-dir here: each metakernel re-fetches into its own root
     # (root_for), and one directory for every root's metakernels would undo that.
     plan = outdated(ctx, refresh=refresh)
-    if not _has_work(plan):
+    todo = _rows_with_work(plan)
+    if not todo:
         return
     if not yes:
         if not _interactive():
@@ -338,5 +340,6 @@ def update(
         if not typer.confirm("Perform these updates?", default=False):
             console.print("[dim]Nothing done.[/dim]")
             return
+    # Only the metakernels with work are fetched again; the plan's sizes are today's cache.
     with open_db(ctx) as db:
-        db.update_all(dry_run=False, verbose=state(ctx).verbose)
+        db.update_all(dry_run=False, verbose=state(ctx).verbose, only=todo)

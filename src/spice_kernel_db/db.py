@@ -4022,7 +4022,7 @@ class KernelDB:
 
     def update_all(
         self, dry_run: bool = False, verbose: bool = False, refresh: bool = False,
-        archive: bool | None = None,
+        archive: bool | None = None, only: set[str] | None = None,
     ) -> list[dict]:
         """Re-fetch every tracked metakernel from its source, as ``skd outdated`` and ``skd update`` do (#47).
 
@@ -4066,6 +4066,9 @@ class KernelDB:
         archive : bool | None, default None
             Whether a real run moves archived, un-aliased snapshots to ``mk/former_versions/``.
             ``None`` asks on the console, and with no console the answer is no.
+        only : set[str] | None, default None
+            Registry filenames to walk; the others are skipped. ``skd update`` passes the rows its
+            dry run found work for, so the real run does not fetch the complete ones again.
 
         Returns
         -------
@@ -4079,7 +4082,7 @@ class KernelDB:
         report: list[dict] = []
         scan_dirs: dict[Path, str] = {}
         size_cache = SizeCache(Path(self.db_path).parent / "remote_sizes.json", refresh=refresh)
-        all_rows = self.registry_rows()
+        all_rows = [r for r in self.registry_rows() if only is None or r.filename in only]
         aliases = [r for r in all_rows if Path(r.mk_path).is_symlink()]
         rows = [r for r in all_rows if not Path(r.mk_path).is_symlink()]
         listings: dict = {}
@@ -4108,7 +4111,7 @@ class KernelDB:
             console=self.console, disable=self.console is None, transient=True,
         ) as progress:
             task_id = progress.add_task(
-                "Checking metakernels", total=len(aliases) + len(rows), name="")
+                "Checking metakernels" if dry_run else "Updating metakernels", total=len(aliases) + len(rows), name="")
             # Aliases first: a real run repoints them before the archive question,
             # so the snapshot an alias left behind counts as un-aliased.
             for alias in aliases:

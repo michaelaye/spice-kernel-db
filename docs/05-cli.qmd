@@ -261,7 +261,7 @@ skd update
 skd update --yes
 ```
 
-For each tracked metakernel, `outdated` fetches it from its source URL and checks which of its kernels are in the database. A progress bar shows how far the walk is, with the metakernel being checked named on the line below, and disappears when it ends. The output is one summary table, one row per metakernel, with the count of missing kernels and their total size; each missing kernel is listed with its size under its metakernel, and a complete metakernel takes one row. A line under the table says how many sizes came from today's cache. After the confirmation, `update` downloads the missing kernels with a download bar, re-indexes the directories the metakernels point at, and prints the same table with the counts of downloaded kernels.
+For each tracked metakernel, `outdated` fetches it from its source URL and checks which of its kernels are in the database. A progress bar shows how far the walk is, with the metakernel being checked named on the line below, and disappears when it ends. The output is one summary table, one row per metakernel, with the count of missing kernels and their total size; each missing kernel is listed with its size under its metakernel, and a complete metakernel takes one row. A line under the table says how many sizes came from today's cache. After the confirmation, `update` fetches again only the metakernels the report listed work for ("Updating metakernels"), downloads the missing kernels with a download bar, re-indexes the directories the metakernels point at, and prints the same table with the counts of downloaded kernels.
 
 `skd -v outdated` (and `-v update`) also prints each metakernel's full status table, the one `get` shows, before the summary.
 

@@ -56,6 +56,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- After its confirmation, `update` fetches again only the metakernels its
+  report found work for, under the label "Updating metakernels". It walked
+  every tracked metakernel a second time, labelled "Checking".
+
 - `outdated` and `update` print their warnings after the progress bar
   instead of while it is drawn, where they were glued to the metakernel name
   under the bar or took its place. A kernel whose size differs from the

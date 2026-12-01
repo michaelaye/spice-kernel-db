@@ -1593,6 +1593,29 @@ class TestVerbTree:
             assert dl.call_count == 1
             assert "'update --execute' is now 'update'" in capsys.readouterr().err
 
+    def test_update_fetches_only_metakernels_with_work_again(self, tracked):
+        """update's second pass walks only the rows its plan found work for (only=)."""
+        fetched: list[str] = []
+
+        def fetch(url, *a, **k):
+            fetched.append(url)
+            return ("\\begindata\nPATH_VALUES = ( '..' )\nPATH_SYMBOLS = ( 'K' )\n"
+                    "KERNELS_TO_LOAD = ( '$K/pck/pck00011.tpc' )\n\\begintext\n"), url
+
+        db = KernelDB(tracked.db_path, read_only=True)
+        try:
+            names = {r.filename for r in db.registry_rows()}
+            with patch("spice_kernel_db.db._fetch_metakernel", side_effect=fetch), \
+                 patch("spice_kernel_db.db.query_remote_sizes",
+                       side_effect=lambda urls, **k: {u: 16 for u in urls}):
+                assert db.update_all(dry_run=True, only=set()) == []
+                assert fetched == []
+                one = sorted(names)[0]
+                report = db.update_all(dry_run=True, only={one})
+        finally:
+            db.close()
+        assert [row["filename"] for row in report] == [one] and len(fetched) == 1
+
     # C62, C63, C65
     def test_update_asks_for_sizes_once_a_day(self, tracked, capsys):
         old = "https://example.com/pck/pck00011.tpc"
