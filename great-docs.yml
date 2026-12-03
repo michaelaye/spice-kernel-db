@@ -70,6 +70,8 @@ skill:
       use: "skd get URL -y"
     - need: "From a shell: what changed on the servers for everything skd tracks"
       use: "skd outdated to see the available updates, skd update to perform them, after showing them and asking once; --yes in scripts"
+    - need: "From a shell: what changed between two versions of a metakernel"
+      use: "skd diff BASE.tm compares the two newest snapshots; skd diff OLD NEW names both; --json for scripts"
     - need: "From a shell: whether a tracked metakernel is complete"
       use: "skd check-local NAME offline, skd check-full NAME also against the server; exit code as for check()"
     - need: "A metakernel from a NAIF or ESA server, with the kernels it lists"

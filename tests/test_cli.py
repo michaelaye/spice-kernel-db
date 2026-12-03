@@ -1395,7 +1395,7 @@ class TestVerbTree:
     alias that prints its rename note; scan never prompts."""
 
     NEW_VERBS = {"browse", "get", "outdated", "update", "ls", "show", "which", "coverage",
-                 "stats", "check-local", "check-full", "doctor", "scan", "import", "rewrite", "rm", "clean", "dedup",
+                 "stats", "check-local", "check-full", "diff", "doctor", "scan", "import", "rewrite", "rm", "clean", "dedup",
                  "reset", "mission", "config"}
     OLD_VERBS = {"list", "metakernels", "mk", "resolve", "aliases", "duplicates",
                  "prune", "verify", "check"}

@@ -20,6 +20,7 @@ import http.client
 import contextlib
 import logging
 import os
+import re
 import shutil
 import urllib.error
 from pathlib import Path
@@ -215,6 +216,10 @@ class ConcurrentModificationError(RuntimeError):
     Retry after the other writer has finished. If the error persists, another ``get`` or ``scan`` is
     still running. Subclass of ``RuntimeError``.
     """
+
+
+_DIGITS_RE = re.compile(r"\d+")
+"""Digit runs in a kernel name: versions, dates, counters (``_v12``, ``_00247``, ``_20261202``)."""
 
 
 class MetakernelNotTracked(LookupError):
@@ -2117,6 +2122,98 @@ class KernelDB:
         if len(matches) > 1:
             raise AmbiguousMetakernel(str(ref), [r.filename for r in matches])
         return matches[0]
+
+    def diff_metakernels(
+        self, older: str | Path, newer: str | Path | None = None, mission: str | None = None,
+    ) -> dict:
+        """What changed between two tracked metakernels, kernel by kernel (#1).
+
+        With one reference, *older* is a version-stripped base name (``bc_ops.tm``) and the two
+        newest tracked snapshots of it are compared; alias symlinks are not counted as snapshots.
+        With two, *older* and *newer* are any references ``resolve_metakernel`` accepts.
+
+        Kernels are matched by file name, case-insensitively. A removed and an added kernel whose
+        names differ only in their digits (``juice_sci_v20.tf`` and ``juice_sci_v21.tf``,
+        ``bc_mpo_step_20261127.tsc`` and ``bc_mpo_step_20261202.tsc``) are reported as one
+        replacement, when no other kernel of the same pattern was removed or added. A kernel listed by both whose content differs, judged by the
+        SHA-256 recorded for the file each entry resolves to, is reported as changed; a kernel whose
+        file is not recorded on either side is not judged.
+
+        Parameters
+        ----------
+        older : str | Path
+            The earlier metakernel, or a base name when *newer* is omitted.
+        newer : str | Path | None, default None
+            The later metakernel.
+        mission : str | None, default None
+            Narrow the registry lookup to one mission (prefix match).
+
+        Returns
+        -------
+        dict
+            ``older`` and ``newer`` (paths), ``added`` and ``removed`` (kernel names), ``replaced``
+            (``(old name, new name)`` pairs), ``changed`` (names with different content) and
+            ``unchanged`` (count).
+
+        Raises
+        ------
+        MetakernelNotTracked
+            A reference matches nothing.
+        LookupError
+            A base name has fewer than two tracked snapshots.
+        """
+        if newer is None:
+            base = strip_version_tag(Path(str(older)).name).lower()
+            if not base.endswith(".tm"):
+                base += ".tm"
+            snapshots = sorted(
+                (r for r in self.registry_rows(mission)
+                 if strip_version_tag(r.filename).lower() == base
+                 and not Path(r.mk_path).is_symlink()),
+                key=lambda r: r.filename,
+            )
+            if len(snapshots) < 2:
+                raise LookupError(
+                    f"{base}: {len(snapshots)} tracked snapshot(s); a comparison needs two. "
+                    f"Name both metakernels, or get another version of it first."
+                )
+            old_path, new_path = Path(snapshots[-2].mk_path), Path(snapshots[-1].mk_path)
+        else:
+            old_path = self.resolve_metakernel(older, mission=mission)
+            new_path = self.resolve_metakernel(newer, mission=mission)
+
+        def contents(mk_path: Path) -> dict[str, tuple[str, str | None]]:
+            """lower-cased name -> (name as listed, recorded sha256 or None)."""
+            parsed = parse_metakernel(mk_path)
+            out: dict[str, tuple[str, str | None]] = {}
+            for raw in parsed.kernels:
+                name = Path(raw).name
+                path = Path(parsed.resolve(raw))
+                at = self._kernel_at(path) if path.is_absolute() and path.exists() else None
+                out[name.lower()] = (name, at[0] if at else None)
+            return out
+
+        old, new = contents(old_path), contents(new_path)
+        removed = [old[k][0] for k in old if k not in new]
+        added = [new[k][0] for k in new if k not in old]
+        changed = [new[k][0] for k in new if k in old
+                   and None not in (old[k][1], new[k][1]) and old[k][1] != new[k][1]]
+        unchanged = sum(1 for k in new if k in old) - len(changed)
+
+        # Pair a removed and an added kernel whose names differ only in digits, when unique.
+        def family(name: str) -> str:
+            return _DIGITS_RE.sub("#", name.lower())
+        replaced: list[tuple[str, str]] = []
+        for old_name in list(removed):
+            match = [a for a in added if family(a) == family(old_name)]
+            rivals = [r for r in removed if family(r) == family(old_name)]
+            if len(match) == 1 and len(rivals) == 1:
+                replaced.append((old_name, match[0]))
+                removed.remove(old_name)
+                added.remove(match[0])
+        return {"older": str(old_path), "newer": str(new_path), "added": sorted(added),
+                "removed": sorted(removed), "replaced": sorted(replaced),
+                "changed": sorted(changed), "unchanged": unchanged}
 
     def resolve_metakernel(
         self, ref: str | Path, mission: str | None = None,

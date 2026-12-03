@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `skd diff` shows what changed between two versions of a metakernel: kernels
+  added, removed, replaced by a newer version, or with changed content (#1).
+  With one base name it compares the two newest tracked snapshots;
+  `KernelDB.diff_metakernels()` returns the same as data.
 - `tracked_metakernels(mission=None)` lists the metakernels tracked locally as
   `RegistryRow`s, the local counterpart of the remote listing (#8).
 - `mission add --server NASA|ESA` names a known server without typing its URL

@@ -9,6 +9,7 @@ import os
 import shutil
 import textwrap
 import urllib.error
+import json
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 import pytest
@@ -2321,3 +2322,73 @@ def test_mismatch_text_is_an_outline():
         "  server      5,257 bytes  → would be downloaded",
     ]
     assert text.endswith("\n")  # a blank line between entries
+
+
+class TestDiffMetakernels:
+    """#1: skd diff compares the kernel lists of two metakernel versions."""
+
+    def _mk(self, tmp_path, name, kdir, kernels):
+        """A metakernel named *name* listing *kernels* ({filename: bytes}) in *kdir*."""
+        kdir.mkdir(parents=True, exist_ok=True)
+        for fname, content in kernels.items():
+            (kdir / fname).write_bytes(content)
+        mk = tmp_path / "mk" / name
+        mk.parent.mkdir(exist_ok=True)
+        entries = " ".join(f"'$K/{f}'" for f in kernels)
+        mk.write_text("\\begindata\n"
+                      f"PATH_VALUES = ( '{kdir}' )\nPATH_SYMBOLS = ( 'K' )\n"
+                      f"KERNELS_TO_LOAD = ( {entries} )\n\\begintext\n")
+        return mk
+
+    def _db(self, tmp_path):
+        db = KernelDB(tmp_path / "t.duckdb")
+        old = self._mk(tmp_path, "m_v001_20260101_001.tm", tmp_path / "a", {
+            "same.tls": b"lsk", "content.tpc": b"old", "gone.bsp": b"x",
+            "x_v01.tf": b"1", "step_20261127.tsc": b"s",
+            "jup344.bsp": b"a", "jup346.bsp": b"b"})
+        new = self._mk(tmp_path, "m_v002_20260201_001.tm", tmp_path / "b", {
+            "same.tls": b"lsk", "content.tpc": b"new", "fresh.bc": b"y",
+            "x_v02.tf": b"2", "step_20261202.tsc": b"t",
+            "jup347.bsp": b"c", "jup348.bsp": b"d"})
+        for mk in (old, new):
+            db.scan_directory(str(mk.parent.parent / ("a" if mk == old else "b")), mission="M")
+            db.import_metakernel(mk, mission="M")
+        return db, old, new
+
+    def test_base_name_compares_the_two_newest(self, tmp_path):
+        db, old, new = self._db(tmp_path)
+        try:
+            r = db.diff_metakernels("m.tm")
+        finally:
+            db.close()
+        assert Path(r["older"]).name == old.name and Path(r["newer"]).name == new.name
+        assert r["added"] == ["fresh.bc", "jup347.bsp", "jup348.bsp"]
+        assert r["removed"] == ["gone.bsp", "jup344.bsp", "jup346.bsp"]
+        assert r["replaced"] == [("step_20261127.tsc", "step_20261202.tsc"),
+                                 ("x_v01.tf", "x_v02.tf")]
+        assert r["changed"] == ["content.tpc"]
+        assert r["unchanged"] == 1  # same.tls
+
+    def test_one_snapshot_is_not_enough(self, tmp_path):
+        db = KernelDB(tmp_path / "t.duckdb")
+        mk = self._mk(tmp_path, "solo_v001_20260101_001.tm", tmp_path / "a", {"k.tls": b"k"})
+        db.import_metakernel(mk, mission="M")
+        try:
+            with pytest.raises(LookupError, match="needs two"):
+                db.diff_metakernels("solo.tm")
+        finally:
+            db.close()
+
+    def test_cli_json(self, tmp_path, capsys):
+        from spice_kernel_db.cli import main
+
+        db, old, new = self._db(tmp_path)
+        db.close()
+        cfg = Config(db_path=str(tmp_path / "t.duckdb"), kernel_dirs=[str(tmp_path)])
+        with patch("spice_kernel_db.config.load_config", return_value=cfg):
+            try:
+                main(["diff", old.name, new.name, "--json"])
+            except SystemExit as exc:
+                assert not exc.code
+        out = json.loads(capsys.readouterr().out)
+        assert out["changed"] == ["content.tpc"] and out["unchanged"] == 1

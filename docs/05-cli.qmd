@@ -67,6 +67,7 @@ The last column says what changed with the rename in issue #47. The old names ar
 | `stats` | inspect | Database statistics, then the duplicate kernels. | now includes the duplicate report |
 | `check-local <mk>` | inspect | Offline verdicts: present, resolves. | renamed from `check` in 0.32 |
 | `check-full <mk>` | inspect | `check-local` plus: matches the server. | renamed from `check --remote` in 0.32 |
+| `diff <mk> [<mk>]` | inspect | What changed between two versions of a metakernel. | new in 0.33 |
 | `doctor` | inspect | Database health: poisoned rows, files gone from disk. | unchanged since #46 |
 | `scan [dir]` | maintain | Indexes every kernel file under a directory, or under every kernel root when none is given. | never prompts; directory optional since #48 |
 | `import <mk-file>` | maintain | Tracks a metakernel that is already on disk; `--unofficial` marks one assembled locally. | new |
@@ -513,6 +514,31 @@ Both take the mission of a tracked metakernel from its registry row, not from it
 
 If the metakernel was fetched from a remote server, both also say when a newer version is listed there (one directory listing, nothing downloaded).
 
+
+## `diff`
+
+What changed between two versions of a metakernel: kernels added, removed, replaced by a newer version, or with changed content.
+
+```bash
+skd diff <metakernel> [<newer>] [--json] [--mission NAME]
+```
+
+| Option | Description |
+|--------|-------------|
+| `metakernel` | The earlier metakernel, any form in [Naming a metakernel](#naming-a-metakernel). Alone, a version-stripped base name such as `bc_map.tm` compares its two newest tracked snapshots (alias links are not counted). |
+| `newer` | The later metakernel. |
+| `--json` | The comparison as JSON: `older`, `newer`, `added`, `removed`, `replaced`, `changed`, `unchanged`. |
+| `--mission` | Narrow the lookup to one mission. |
+
+Kernels are matched by file name. A removed and an added kernel whose names differ only in their digits, such as `juice_sci_v20.tf` and `juice_sci_v21.tf` or `bc_mpo_step_20261127.tsc` and `bc_mpo_step_20261202.tsc`, are shown as one replacement, but only when no other kernel of that pattern was removed or added; otherwise both stay listed separately. A kernel listed by both versions whose content differs (its recorded SHA-256) is shown as changed. Both metakernels must be tracked; `get` or `import` them first. Exit code 1 when a name matches nothing or a base name has fewer than two snapshots.
+
+```bash
+# What did ESA change in the newest BepiColombo mapping snapshot?
+skd diff bc_map.tm
+
+# Two named versions, as JSON for a script
+skd diff juice_crema_5_2_v471_20260601_001.tm juice_crema_5_2_v473_20260819_001.tm --json
+```
 
 ## `doctor`
 

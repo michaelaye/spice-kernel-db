@@ -41,6 +41,47 @@ def ls(
         db.list_metakernels(mission=mission)
 
 
+@app.command(rich_help_panel=INSPECT, epilog="See also: show, outdated",
+             help="What changed between two versions of a metakernel: kernels added, "
+                  "removed, replaced by a newer version, or with changed content")
+def diff(
+    ctx: typer.Context,
+    metakernel: Annotated[str, typer.Argument(
+        help="The earlier metakernel, or a base name (bc_ops.tm) to compare its two "
+             "newest tracked snapshots")],
+    newer: Annotated[Optional[str], typer.Argument(
+        help="The later metakernel (omit to use the two newest snapshots)")] = None,
+    json_: Annotated[bool, typer.Option(
+        "--json", help="Emit the comparison as JSON")] = False,
+    mission: Annotated[Optional[str], typer.Option(
+        "--mission", help="Narrow the lookup to one mission")] = None,
+) -> None:
+    with open_db(ctx, read_only=True) as db:
+        try:
+            result = db.diff_metakernels(metakernel, newer, mission=mission)
+        except LookupError as exc:  # MetakernelNotTracked is one
+            print(exc, file=sys.stderr)
+            sys.exit(1)
+    if json_:
+        print(json.dumps(result, indent=2))
+        return
+    console.print(f"[dim]{Path(result['older']).name}[/dim] → [bold]{Path(result['newer']).name}[/bold]")
+    table = Table(show_header=True)
+    table.add_column("")
+    table.add_column("Kernel")
+    for name in result["added"]:
+        table.add_row("[green]+ added[/green]", name)
+    for name in result["removed"]:
+        table.add_row("[red]- removed[/red]", name)
+    for old_name, new_name in result["replaced"]:
+        table.add_row("[yellow]~ replaced[/yellow]", f"[dim]{old_name}[/dim] → {new_name}")
+    for name in result["changed"]:
+        table.add_row("[yellow]! content[/yellow]", name)
+    if table.row_count:
+        console.print(table)
+    console.print(f"{result['unchanged']} kernels unchanged.")
+
+
 @app.command(rich_help_panel=INSPECT, epilog="See also: ls, check, which",
              help="Registry details of a metakernel and the kernels it lists")
 def show(
