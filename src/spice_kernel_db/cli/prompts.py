@@ -37,7 +37,7 @@ def _require_interactive(what: str, hint: str | None = None) -> None:
     """
     if not _interactive():
         hint = hint or ("Pass the values instead, e.g. "
-                        "spice-kernel-db mission add <NAME> --server-url <URL>")
+                        "spice-kernel-db mission add <NAME> --server NASA|ESA")
         print(f"{what} needs a terminal for its menu.\n  {hint}", file=sys.stderr)
         sys.exit(2)
 

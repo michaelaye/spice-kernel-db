@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import http.client
 import sys
+from enum import Enum
 from pathlib import Path
 from typing import Annotated, Optional
 
@@ -47,12 +48,19 @@ def _mission(ctx: typer.Context) -> None:
         print(f"Usage: spice-kernel-db mission {{{names}}}")
 
 
+# The known servers by key (NASA, ESA), built from SPICE_SERVERS so the two never drift (#34).
+ServerName = Enum("ServerName", {key: key for key in SPICE_SERVERS}, type=str)
+
+
 @mission_app.command("add", epilog="See also: mission list, browse",
                      help="Add a new mission (interactive when no arguments)")
 def mission_add(
     ctx: typer.Context,
     name: Annotated[Optional[str], typer.Argument(
         help="Mission name. When given, the prompts are skipped.")] = None,
+    server: Annotated[Optional[ServerName], typer.Option(
+        "--server", case_sensitive=False,
+        help="A known server by name; the short form of --server-url.")] = None,
     server_url: Annotated[Optional[str], typer.Option(
         "--server-url",
         help="Archive server base URL. Required with positional name unless "
@@ -63,6 +71,11 @@ def mission_add(
     no_dedup: Annotated[bool, typer.Option(
         "--no-dedup", help="Disable deduplication for this mission.")] = False,
 ) -> None:
+    if server is not None:
+        if server_url is not None:
+            print("mission add: pass --server or --server-url, not both.", file=sys.stderr)
+            sys.exit(2)
+        server_url = SPICE_SERVERS[server.value]
     with open_db(ctx) as db:
         if mk_dir_url or name:
             _mission_add_noninteractive(db, name, server_url, mk_dir_url, no_dedup)
@@ -490,7 +503,7 @@ def _mission_add_noninteractive(
         server_url = _infer_server_url(name, server_url_arg)
     except AmbiguousServer as exc:
         listed = "\n".join(
-            f"    --server-url {u}   ({server_label_for(u)})" for u in exc.urls
+            f"    --server {server_label_for(u)}   ({u})" for u in exc.urls
         )
         print(
             f"mission add: '{name}' is published on "

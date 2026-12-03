@@ -567,7 +567,7 @@ A `.tm` file that `scan` meets is tracked as well. When it is already tracked, `
 `scan` never prompts, so it is safe in a script. When it meets a mission that is not configured yet, it does one of two things:
 
 - If the mission's directory holds a `.spice-server` marker (written by `get`), the mission is configured on the spot and `scan` says so.
-- Otherwise it prints the command to run, for example `spice-kernel-db mission add JUICE --server-url <https://naif.jpl.nasa.gov/pub/naif/|https://spiftp.esac.esa.int/data/SPICE/>`, and carries on.
+- Otherwise it prints the command to run, for example `spice-kernel-db mission add JUICE --server <NASA|ESA>`, and carries on.
 
 The missions `generic` and `unknown` are never configured.
 
@@ -761,7 +761,8 @@ skd mission add
 | Option | Description |
 |--------|-------------|
 | `name` (positional, optional) | Mission name. When given, prompts are skipped. |
-| `--server-url <URL>` | Archive server base URL. Required with positional name unless the mission name is unambiguous on a known server. |
+| `--server NASA\|ESA` | A known server by name, any case; the short form of `--server-url`. Not together with `--server-url`. |
+| `--server-url <URL>` | Archive server base URL, for a server skd does not know. With a positional name, one of the two is required unless the mission is on exactly one known server. |
 | `--mk-dir-url <URL>` | Override the metakernel directory URL (bypasses auto-discovery). Validated with a HEAD request. |
 | `--no-dedup` | Disable deduplication for this mission. |
 
@@ -775,7 +776,7 @@ skd mission add LRO \
   --mk-dir-url https://naif.jpl.nasa.gov/pub/naif/LRO/data/spice/mk/
 
 # Non-interactive, let the tool auto-discover (curated registry + alt-path probe)
-skd mission add OSIRIS-REX --server-url https://naif.jpl.nasa.gov/pub/naif/
+skd mission add OSIRIS-REX --server NASA
 ```
 
 When discovery finds multiple candidate metakernel directories, the command lists them and asks you to re-run with `--mk-dir-url`. When it finds none, it points at the troubleshooting docs.

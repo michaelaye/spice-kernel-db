@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `tracked_metakernels(mission=None)` lists the metakernels tracked locally as
   `RegistryRow`s, the local counterpart of the remote listing (#8).
+- `mission add --server NASA|ESA` names a known server without typing its URL
+  (#34); the choices come from the known-server list and are case-insensitive.
+  The message for a mission on several servers, and the hint `scan` prints for
+  an unconfigured mission, now suggest `--server`.
 
 ## [0.32.0] - 2026-12-03
 

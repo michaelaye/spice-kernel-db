@@ -219,7 +219,7 @@ def _note_new_missions(
     prompts, so it is safe in a script (#47).
     """
     skip_names = {"generic", "unknown"}
-    servers = "|".join(SPICE_SERVERS.values())
+    servers = "|".join(SPICE_SERVERS)
 
     for name in sorted(missions_found):
         if name.lower() in skip_names or db.get_mission(name):
@@ -238,4 +238,4 @@ def _note_new_missions(
 
         print(f"  {name} is not configured for remote access. To browse and get "
               f"its metakernels:\n"
-              f"    spice-kernel-db mission add {name} --server-url <{servers}>")
+              f"    spice-kernel-db mission add {name} --server <{servers}>")

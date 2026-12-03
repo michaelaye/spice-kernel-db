@@ -984,8 +984,42 @@ class TestMissionAddAmbiguousServer:
         assert exc.value.code == 2
         err = capsys.readouterr().err
         assert "2 known servers" in err
-        assert "--server-url" in err
+        assert "--server NASA" in err and "--server ESA" in err
         assert "naif.jpl.nasa.gov" in err and "esac.esa.int" in err
+
+    def _add(self, tmp_path, *args):
+        from spice_kernel_db.cli import main
+
+        cfg = Config(db_path=str(tmp_path / "t.duckdb"),
+                     kernel_dirs=[str(tmp_path / "k")])
+        with patch("spice_kernel_db.config.load_config", return_value=cfg), \
+             patch("spice_kernel_db.cli.configure.list_remote_missions",
+                   return_value=["JUICE"]), \
+             patch("spice_kernel_db.cli.configure._find_mk_dirs",
+                   side_effect=lambda name, url: [f"{url}JUICE/kernels/mk/"]):
+            try:
+                main(["mission", "add", "JUICE", *args])
+            except SystemExit as exc:
+                return exc.code
+        return 0
+
+    def test_server_name_picks_that_server(self, tmp_path):
+        """#34: --server ESA settles the ambiguity without typing the URL."""
+        assert self._add(tmp_path, "--server", "esa") == 0
+        db = KernelDB(tmp_path / "t.duckdb", read_only=True)
+        try:
+            assert db.get_mission("JUICE")["server_url"] == SPICE_SERVERS["ESA"]
+        finally:
+            db.close()
+
+    def test_unknown_server_name_lists_the_known_ones(self, tmp_path, capsys):
+        assert self._add(tmp_path, "--server", "JAXA") == 2
+        err = " ".join(capsys.readouterr().err.split())
+        assert "'nasa'" in err and "'esa'" in err  # case-insensitive choices
+
+    def test_server_and_server_url_together_is_refused(self, tmp_path, capsys):
+        assert self._add(tmp_path, "--server", "ESA", "--server-url", "https://x/") == 2
+        assert "not both" in capsys.readouterr().err
 
 
 class TestBrowseForANewUser:
@@ -1086,7 +1120,7 @@ class TestPromptsWithoutATerminal:
         assert exc.value.code == 2
         err = capsys.readouterr().err
         assert "needs a terminal" in err
-        assert "--server-url" in err
+        assert "--server NASA|ESA" in err
         assert "EOFError" not in err and "Traceback" not in err
 
     def test_ask_reports_eof_instead_of_raising(self, capsys):
@@ -1707,7 +1741,7 @@ class TestVerbTree:
         (tree / "naif0012.tls").write_text("LSK")
         assert tracked.run("scan", str(tracked.tmp / "other")) == 0
         out = capsys.readouterr().out
-        assert "MEX is not configured" in out and "mission add MEX --server-url" in out
+        assert "MEX is not configured" in out and "mission add MEX --server <NASA|ESA>" in out
         db = KernelDB(tracked.db_path, read_only=True)
         try:
             assert db.get_mission("MEX") is None
