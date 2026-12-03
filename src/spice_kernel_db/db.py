@@ -2255,11 +2255,16 @@ class KernelDB:
                 resolve_kernel_urls(mk_url, remote_parsed),
             )
         }
+        # Each entry's own path, the file SPICE loads, when it exists (#63); a name
+        # lookup only for an entry that does not resolve to a file.
         locals_: dict[str, str | None] = {}
         for raw in parsed.kernels:
             fname = Path(raw).name
-            local, _ = self.resolve_kernel(fname, preferred_mission=mission)
-            locals_[fname] = local
+            own = Path(parsed.resolve(raw))
+            if own.is_absolute() and own.is_file():
+                locals_[fname] = str(own)
+            else:
+                locals_[fname], _ = self.resolve_kernel(fname, preferred_mission=mission)
 
         sizes = query_remote_sizes(sorted(urls_by_name.values()), console=self.console)
         verdicts = self._size_verdicts([
@@ -3483,9 +3488,16 @@ class KernelDB:
             # differs from the server's is downloaded instead of linked. NAIF's generic
             # kernels are the exception: archives add a label to their comments, so the
             # sizes differ while the data is the same, and the local copy is reused.
+            # The file judged is the one the metakernel loads: the path its entry names in
+            # this mission's folder, a link followed, when that exists (#63). Only without
+            # one does the name lookup choose, which can land on another mission's copy.
             found_at: dict[int, tuple[str, int]] = {}
             for i in found_indices:
-                local, _ = self.resolve_kernel(filenames[i], preferred_mission=mission)
+                own = _safe_join(mission_root, relpaths[i])
+                if own is not None and own.is_file():
+                    local = str(own)
+                else:
+                    local, _ = self.resolve_kernel(filenames[i], preferred_mission=mission)
                 found_at[i] = (local, Path(local).stat().st_size)
             verdicts = self._size_verdicts([
                 (filenames[i], found_at[i][1], sizes.get(kernel_urls[i])) for i in found_indices

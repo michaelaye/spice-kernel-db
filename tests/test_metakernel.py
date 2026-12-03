@@ -1727,6 +1727,24 @@ class TestVerifyAgainstServer:
         assert r["bad"] == 1
         assert r["entries"][0]["status"] == "SIZE_MISMATCH"
 
+    def test_check_full_judges_the_entrys_own_file(self, tmp_path):
+        """#63: the file at the entry's own path is compared, never a namesake the
+        name lookup would return (here a 9-byte decoy)."""
+        db, mk = self._setup(tmp_path, {"naif0012.tls": 5000})
+        decoy = tmp_path / "decoy" / "naif0012.tls"
+        decoy.parent.mkdir()
+        decoy.write_bytes(b"x" * 9)
+        try:
+            with patch("spice_kernel_db.remote.fetch_metakernel",
+                       return_value=self._remote_mk(["naif0012.tls"])), \
+                 patch("spice_kernel_db.remote.query_remote_sizes",
+                       return_value={self._url("naif0012.tls"): 5000}), \
+                 patch.object(db, "resolve_kernel", return_value=(str(decoy), [])):
+                r = db.verify_against_server(str(mk), mission="JUICE")
+        finally:
+            db.close()
+        assert r["ok"] == 1 and r["bad"] == 0
+
     def test_matching_size_is_ok(self, tmp_path):
         db, mk = self._setup(tmp_path, {"naif0012.tls": 5000})
         try:
@@ -2095,6 +2113,22 @@ class TestSharedKernels:
         result = self._get(db, dl, remote_size=owned.stat().st_size + 1)
         assert result["found"] == [] and result["missing"] == [0]
         assert owned.is_file() and not owned.is_symlink()
+        db.close()
+
+    def test_the_file_the_metakernel_loads_is_judged_not_a_namesake(self, tmp_path, caplog):
+        """#63: the mission's own entry links to the right content; another mission's
+        same-named copy (a labelled one) must not be the file whose size is judged."""
+        db, dl, owned = self._setup(tmp_path)  # HAYABUSA's de403s.bsp, 700 bytes
+        good = tmp_path / "elsewhere" / "de403s.bsp"
+        good.parent.mkdir()
+        good.write_bytes(b"x" * 2048)
+        own = dl / "NEAR" / "spk" / "de403s.bsp"
+        own.parent.mkdir(parents=True)
+        own.symlink_to(good)
+        with caplog.at_level("WARNING", logger="spice_kernel_db"):
+            result = self._get(db, dl, remote_size=2048, dry_run=True)
+        assert result["found"] == [0] and result["missing"] == []
+        assert "de403s.bsp\n  listed by" not in caplog.text
         db.close()
 
     def test_a_size_mismatch_names_the_metakernel(self, tmp_path, caplog):

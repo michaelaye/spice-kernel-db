@@ -56,6 +56,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The size check of `get`, `update`, `outdated` and `check-full` judges the
+  file a metakernel entry actually loads, following a link, instead of a file
+  found by name (#63). A mission whose own entry linked to the right content was
+  reported against another mission's same-named copy, run after run; with
+  BepiColombo, `naif0012.tls` was judged by Cassini's labelled copy.
+
 - After its confirmation, `update` fetches again only the metakernels its
   report found work for, under the label "Updating metakernels". It walked
   every tracked metakernel a second time, labelled "Checking".
