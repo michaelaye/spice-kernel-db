@@ -128,6 +128,18 @@ register_metakernel("/data/spice/mk/mro_2024.tm", mission="MRO", official=False)
 `official=False` marks a metakernel assembled locally, such as the output of
 NAIF's subsetter, so `ls` and `show` say so.
 
+## Which metakernels are tracked here?
+
+```python
+from spice_kernel_db import tracked_metakernels
+
+for row in tracked_metakernels("juice"):     # mission prefix, any case; None for all
+    print(row.filename, row.mk_path, "official" if row.official else "local")
+```
+
+This is what `skd ls` shows, as `RegistryRow`s. The remote counterpart is
+`skd browse`.
+
 ## A complete example
 
 ```python

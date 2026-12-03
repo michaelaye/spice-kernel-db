@@ -12,7 +12,34 @@ from pathlib import Path
 
 from rich.console import Console
 
-from spice_kernel_db.db import KernelDB
+from spice_kernel_db.db import KernelDB, RegistryRow
+
+
+def tracked_metakernels(mission: str | None = None) -> list[RegistryRow]:
+    """The metakernels tracked locally: the local counterpart of the remote listing (#8).
+
+    Opens the database named in the config read-only, does one thing and closes it. This function
+    calls ``KernelDB.registry_rows``, the query behind ``skd ls``.
+
+    Parameters
+    ----------
+    mission : str | None, default None
+        Case-insensitive prefix filter on the mission (``"juice"`` matches ``JUICE``).
+
+    Returns
+    -------
+    list[RegistryRow]
+        One row per tracked metakernel, ordered by mission and filename, with ``mk_path``,
+        ``mission``, ``source_url``, ``filename``, ``acquired_at`` and ``official``.
+
+    Examples
+    --------
+    >>> from spice_kernel_db import tracked_metakernels
+    >>> [row.filename for row in tracked_metakernels("juice")]  # doctest: +SKIP
+    ['juice_crema_5_2_v473_20260819_001.tm', 'juice_ops.tm']
+    """
+    with KernelDB(read_only=True) as db:
+        return db.registry_rows(mission)
 
 
 def resolve_metakernel(ref: str | Path, mission: str | None = None) -> Path:

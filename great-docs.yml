@@ -25,6 +25,7 @@ reference:
       - register_metakernel
       - resolve_metakernel
       - scan
+      - tracked_metakernels
 
   - title: "Configuration"
     desc: "The config file and the kernel roots. Nothing here prints or prompts."
@@ -75,6 +76,8 @@ skill:
       use: "get(url, yes=True)"
     - need: "The on-disk path of a metakernel skd tracks, from a filename, base name, path or URL"
       use: "resolve_metakernel(ref)"
+    - need: "Every metakernel tracked locally, optionally for one mission"
+      use: "tracked_metakernels(mission)"
     - need: "Whether a tracked metakernel is complete and every entry resolves"
       use: "check(ref) and the bits of its exit_code"
     - need: "A tracked metakernel whose SPK kernels cover a body at an ephemeris time"

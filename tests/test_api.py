@@ -25,6 +25,7 @@ from spice_kernel_db import (
     kernel_roots,
     register_metakernel,
     resolve_metakernel,
+    tracked_metakernels,
     scan,
 )
 from spice_kernel_db import config as config_mod
@@ -304,6 +305,9 @@ class TestPublicApi:
         mk = tmp_spice_tree / "JUICE" / "kernels" / "mk" / "juice_test.tm"
         assert isinstance(register_metakernel(mk, mission="JUICE", official=False), dict)
         assert resolve_metakernel("juice_test").resolve() == mk.resolve()
+        rows = tracked_metakernels("juice")
+        assert [r.filename for r in rows] == ["juice_test.tm"] and rows[0].official is False
+        assert tracked_metakernels("mro") == []
         report = check("juice_test.tm")
         assert isinstance(report["exit_code"], int) and report["verdicts"]
         assert kernel_roots() == [store.resolve()]

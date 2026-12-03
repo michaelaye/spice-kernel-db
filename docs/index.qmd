@@ -64,6 +64,7 @@ from spice_kernel_db import (
     KernelDB, RegistryRow,
     # one call against the configured database
     check, get, metakernels_covering, register_metakernel, resolve_metakernel, scan,
+    tracked_metakernels,
     # configuration
     Config, ConfigError, ensure_config, kernel_roots, add_root, remove_root,
     # metakernel files

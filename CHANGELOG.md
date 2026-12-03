@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `tracked_metakernels(mission=None)` lists the metakernels tracked locally as
+  `RegistryRow`s, the local counterpart of the remote listing (#8).
+
 ## [0.32.0] - 2026-12-03
 
 ### Added

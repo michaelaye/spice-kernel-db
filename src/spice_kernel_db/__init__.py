@@ -13,6 +13,7 @@ from spice_kernel_db.api import (
     register_metakernel,
     resolve_metakernel,
     scan,
+    tracked_metakernels,
 )
 from spice_kernel_db.config import (
     Config,
@@ -57,5 +58,6 @@ __all__ = [
     "remove_root",
     "resolve_metakernel",
     "scan",
+    "tracked_metakernels",
 ]
 
