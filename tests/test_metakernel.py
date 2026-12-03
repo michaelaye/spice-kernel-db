@@ -1745,6 +1745,28 @@ class TestVerifyAgainstServer:
             db.close()
         assert r["ok"] == 1 and r["bad"] == 0
 
+    def test_a_snapshot_moved_to_former_versions_is_compared_there(self, tmp_path):
+        """#64: the server moved the snapshot; check-full reads the archived copy."""
+        import urllib.error
+
+        db, mk = self._setup(tmp_path, {"naif0012.tls": 5000})
+        archived = "https://example.com/JUICE/kernels/mk/former_versions/juice.tm"
+        text = self._remote_mk(["naif0012.tls"]).replace("'..'", "'../..'")
+
+        def fetch(url):
+            if url == archived:
+                return text
+            raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+
+        try:
+            with patch("spice_kernel_db.remote.fetch_metakernel", side_effect=fetch), \
+                 patch("spice_kernel_db.remote.query_remote_sizes",
+                       return_value={self._url("naif0012.tls"): 5000}):
+                r = db.verify_against_server(str(mk), mission="JUICE")
+        finally:
+            db.close()
+        assert r["ok"] == 1 and r["bad"] == 0 and r["unchecked"] == 0
+
     def test_matching_size_is_ok(self, tmp_path):
         db, mk = self._setup(tmp_path, {"naif0012.tls": 5000})
         try:

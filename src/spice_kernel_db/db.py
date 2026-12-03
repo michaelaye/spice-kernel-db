@@ -2234,7 +2234,16 @@ class KernelDB:
         from spice_kernel_db.parser import parse_metakernel_text
 
         try:
-            remote_text = fetch_metakernel(mk_url)
+            try:
+                remote_text = fetch_metakernel(mk_url)
+            except OSError as gone:
+                # A snapshot the server moved to mk/former_versions/ answers 404 (an
+                # HTTPError) and is read there (#64), as update does (#58). The archived
+                # copy's PATH_VALUES point back to the kernels, so its URLs resolve.
+                if getattr(gone, "code", None) != 404 or is_archive_url(mk_url):
+                    raise
+                remote_text = fetch_metakernel(archive_url(mk_url))
+                mk_url = archive_url(mk_url)
         except OSError as exc:
             # Only network/IO failures are "could not fetch". Anything else is
             # a bug here and must not be disguised as an unreachable server.

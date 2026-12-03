@@ -61,6 +61,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   found by name (#63). A mission whose own entry linked to the right content was
   reported against another mission's same-named copy, run after run; with
   BepiColombo, `naif0012.tls` was judged by Cassini's labelled copy.
+- `check-full` compares a snapshot the server moved to `mk/former_versions/`
+  there (#64), as `outdated` does. It reported `could not compare` with a 404.
 
 - After its confirmation, `update` fetches again only the metakernels its
   report found work for, under the label "Updating metakernels". It walked
