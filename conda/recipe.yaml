@@ -14,7 +14,7 @@ package:
 
 source:
   url: https://pypi.org/packages/source/${{ pypi_name[0] }}/${{ pypi_name }}/${{ pypi_name }}-${{ version }}.tar.gz
-  sha256: b9dfd9cd6319a14de408fc9bcfbc652a3f5c6db0c26c55e8354aaeeabcec9400
+  sha256: 5651a2382915bc82e15b49d19bcbecc06e98faf224ce8c7810e204ef93cbb053
 
 build:
   noarch: python
