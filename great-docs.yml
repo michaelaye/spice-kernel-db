@@ -104,7 +104,7 @@ skill:
 
 announcement:
   # Written by docs/_announcement.py from CHANGELOG.md; edit that script, not this block.
-  content: "**spice-kernel-db 0.31.0** is out: [see what's new](https://michaelaye.github.io/spice-kernel-db/changelog.html#v0.31.0)"
+  content: "**spice-kernel-db 0.32.0** is out: [see what's new](https://michaelaye.github.io/spice-kernel-db/changelog.html#v0.32.0)"
   type: info
   position: below-navbar
   dismissable: true

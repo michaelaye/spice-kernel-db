@@ -15,8 +15,8 @@ authors:
 repository-code: https://github.com/michaelaye/spice-kernel-db
 url: https://michaelaye.github.io/spice-kernel-db
 license: MIT
-version: 0.31.0
-date-released: "2026-11-28"
+version: 0.32.0
+date-released: 2026-12-03
 keywords:
   - SPICE
   - NAIF
