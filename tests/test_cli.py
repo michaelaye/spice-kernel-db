@@ -1963,3 +1963,42 @@ def test_log_lines_follow_a_replaced_stderr(monkeypatch):
         monkeypatch.setattr("sys.stderr", swapped)
         logging.getLogger("spice_kernel_db").warning("a warning")
     assert swapped.getvalue() == "a warning\n"
+
+
+class TestDedupPrompt:
+    """#5: `dedup --execute` shows the plan and asks before it replaces any file."""
+
+    def _run(self, tmp_spice_tree, tmp_path, answer, *args):
+        from spice_kernel_db.cli import main
+        from spice_kernel_db.config import Config
+
+        db_path = tmp_path / "dedup.duckdb"
+        db = KernelDB(db_path)
+        db.scan_directory(str(tmp_spice_tree))
+        db.close()
+        cfg = Config(db_path=str(db_path), kernel_dirs=[str(tmp_spice_tree)])
+        asked = (AssertionError("asked despite -y") if answer is None
+                 else None)
+        with patch("spice_kernel_db.config.load_config", return_value=cfg), \
+             patch("builtins.input", return_value=answer, side_effect=asked):
+            try:
+                main(["dedup", "--execute", *args])
+            except SystemExit as exc:
+                assert not exc.code
+
+    @staticmethod
+    def _links(tree):
+        return sorted(p for p in Path(tree).rglob("*") if p.is_symlink())
+
+    def test_no_keeps_every_file(self, tmp_spice_tree, tmp_path, capsys):
+        self._run(tmp_spice_tree, tmp_path, "n")
+        assert self._links(tmp_spice_tree) == []
+        assert "Aborted." in capsys.readouterr().out
+
+    def test_yes_replaces_the_duplicates(self, tmp_spice_tree, tmp_path):
+        self._run(tmp_spice_tree, tmp_path, "y")
+        assert self._links(tmp_spice_tree) != []
+
+    def test_flag_skips_the_question(self, tmp_spice_tree, tmp_path):
+        self._run(tmp_spice_tree, tmp_path, None, "-y")  # input() raises if called
+        assert self._links(tmp_spice_tree) != []
