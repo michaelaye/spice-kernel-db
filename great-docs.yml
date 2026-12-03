@@ -99,7 +99,8 @@ skill:
     - "A tracked name (juice_crema_5_2) is more stable than a URL: get() by URL once, then resolve_metakernel() and check() by name."
     - "Missions whose metakernels exist only in NAIF's PDS archive (CASSINI, MRO, LRO, JUNO, VCO, HYB2 and others) are found by name through the bundled mission registry: skd browse vco works with no setup."
     - "A kernel used by two missions lives once, in <kernel root>/generic_kernels/<NAIF folder>/ for a NAIF generic kernel or <kernel root>/shared/<type>/ for any other, and both mission folders link to it; its locations row has mission 'generic_kernels' or 'shared'. Never delete files there to clean up one mission."
-    - "A NAIF generic kernel (a name listed in NAIF's generic_kernels folders) whose local copy differs in size from the mission's archived copy is reused only if it is exactly the size of NAIF's original; archives only add a label to its comments. Otherwise it is downloaded again. check-full applies the same rule; check-local never contacts a server."
+    - "A NAIF generic kernel (a name listed in NAIF's generic_kernels folders) whose local copy differs in size from the mission's archived copy is reused only if it is exactly the size of NAIF's original; archives only add a label to its comments. Otherwise it is downloaded again. check-full applies the same rule; check-local never contacts a server. The file judged is the one the metakernel entry loads, a link followed."
+    - "Links skd writes inside one kernel root are relative, so a root synced (Dropbox) to a machine where it sits at another path keeps working; links across roots and rewrite --link-root trees stay absolute."
 
 announcement:
   # Written by docs/_announcement.py from CHANGELOG.md; edit that script, not this block.

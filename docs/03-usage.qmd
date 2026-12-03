@@ -351,7 +351,7 @@ The one-call form is `get(url, yes=True)` from `spice_kernel_db`.
 
 ### How skd decides to reuse or download a kernel
 
-`get` and `update` reuse a kernel already on disk only when it is the file the server has. A matching name alone is not enough. `check-full` judges sizes by the same rule, so the two never disagree.
+`get` and `update` reuse a kernel already on disk only when it is the file the server has. A matching name alone is not enough. The file judged is the one the metakernel entry loads, a link followed; a lookup by name is used only when that path does not exist yet. `check-full` judges sizes by the same rule, so the two never disagree.
 
 | Situation | `get` / `update` | `check-full` |
 |:---|:---|:---|
