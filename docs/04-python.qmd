@@ -180,10 +180,10 @@ groups; planetarypy does this as `plp spice`:
 
 ```python
 import typer
-from spice_kernel_db.cli import app as skd_app, exit_code, logging_to_stderr
+from spice_kernel_db.cli import exit_code, logging_to_stderr, mount
 
 app = typer.Typer()
-app.add_typer(skd_app, name="spice")
+spice = mount(app, "spice")   # your own copy of skd's commands
 
 
 def main() -> None:
@@ -198,5 +198,10 @@ def main() -> None:
         raise SystemExit(code)
 ```
 
-`app`, `exit_code` and `logging_to_stderr` are the host contract and change
-only with a major version.
+`mount()` gives the host its own copy of the command tree, so verbs the host
+adds to `spice` stay out of `skd --help` and out of any other host in the same
+process. Under the mount, the hints skd prints name the host's command path:
+`plp spice get x.tm`, not `spice-kernel-db get x.tm`.
+
+`app`, `mount`, `exit_code` and `logging_to_stderr` are the host contract and
+change only with a major version.

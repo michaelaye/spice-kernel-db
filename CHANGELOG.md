@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `spice_kernel_db.cli.mount(parent, name, panel=None)` gives a host program its
+  own copy of skd's command tree (#52). Verbs the host adds to it stay out of
+  `skd --help` and out of other hosts in the same process. Under the mount, the
+  hints skd prints name the host's command path (`plp spice get x.tm`, not
+  `spice-kernel-db get x.tm`); `skd` itself still says `spice-kernel-db`.
 - `skd diff` shows what changed between two versions of a metakernel: kernels
   added, removed, replaced by a newer version, or with changed content (#1).
   With one base name it compares the two newest tracked snapshots;

@@ -15,6 +15,7 @@ from typing import Annotated, Optional
 
 import typer
 
+from spice_kernel_db.progname import prog, set_prog
 from spice_kernel_db._version import __version__
 from spice_kernel_db.config import ConfigError, LegacyDatabaseFound
 from spice_kernel_db.db import (
@@ -44,11 +45,10 @@ _LOG = logging.getLogger("spice_kernel_db")
 def exit_code(exc: BaseException) -> int | None:
     """The exit code for one of this package's exceptions, or ``None`` for any other.
 
-    This is part of the host contract with ``spice_kernel_db.cli.app`` and ``logging_to_stderr``. A
-    program with its own Typer CLI mounts skd's command tree as one of its groups with
-    ``app.add_typer(spice_kernel_db.cli.app, name=...)``. This is what planetarypy does as
-    ``plp spice``. The host catches what escapes its Typer app and asks here, so both front doors
-    exit the same way. ``main()`` uses it too (#45, #49; planetarypy #51). These three names change
+    This is part of the host contract with ``spice_kernel_db.cli.app``, ``mount`` and
+    ``logging_to_stderr``. A program with its own Typer CLI mounts skd's command tree as one of its
+    groups with ``mount(host_app, name)``. This is what planetarypy does as ``plp spice``. The host catches what escapes its Typer app and asks here, so both front doors
+    exit the same way. ``main()`` uses it too (#45, #49; planetarypy #51). These four names change
     only with a major version. The rest of ``spice_kernel_db.cli`` is internal.
 
     The mapping:
@@ -115,6 +115,47 @@ class _CurrentStderrHandler(logging.StreamHandler):
         pass
 
 
+def mount(parent: typer.Typer, name: str, *, panel: str | None = None) -> typer.Typer:
+    """Mount skd's command tree in a host's Typer app, as a copy the host owns (#52).
+
+    The copy has the same commands, root callback and settings as ``app``, in a fresh Typer object.
+    A host that adds its own verbs to it, as planetarypy does with its NAIF archive verbs, changes
+    only its copy; ``skd --help`` and a second host in the same process do not see them. Under the
+    mount, the hints skd prints name the host's command path, for example ``plp spice get x.tm``.
+
+    This is part of the host contract with ``app``, ``exit_code`` and ``logging_to_stderr``.
+
+    Parameters
+    ----------
+    parent : typer.Typer
+        The host's app.
+    name : str
+        The group name under the host, for example ``"spice"``.
+    panel : str | None, default None
+        The help panel the group is listed under in the host's ``--help``.
+
+    Returns
+    -------
+    typer.Typer
+        The mounted copy, for the host to add its own commands to.
+
+    Examples
+    --------
+    >>> import typer
+    >>> from spice_kernel_db.cli import mount
+    >>> host = typer.Typer()
+    >>> spice = mount(host, "spice", panel="Data")
+    """
+    import copy
+
+    tree = copy.copy(app)
+    tree.info = copy.copy(app.info)
+    tree.registered_commands = list(app.registered_commands)
+    tree.registered_groups = list(app.registered_groups)
+    parent.add_typer(tree, name=name, rich_help_panel=panel)
+    return tree
+
+
 @contextmanager
 def logging_to_stderr() -> Iterator[None]:
     """For one CLI run, print the library's warnings as bare lines on stderr.
@@ -125,8 +166,8 @@ def logging_to_stderr() -> Iterator[None]:
 
     The library is quiet: its warnings go through the ``spice_kernel_db`` logger, and a script sees
     them only if it configures logging. ``main()`` runs inside this context manager, and so does a
-    host CLI that mounts ``spice_kernel_db.cli.app`` (planetarypy's ``plp``). It is part of the host
-    contract with ``app`` and ``exit_code``, and changes only with a major version.
+    host CLI that mounts skd with ``mount`` (planetarypy's ``plp``). It is part of the host contract
+    with ``app``, ``mount`` and ``exit_code``, and changes only with a major version.
 
     Yields
     ------
@@ -165,6 +206,8 @@ def _root(
         "--version", help="Show program's version number and exit",
         callback=_version, is_eager=True)] = False,
 ) -> None:
+    # Hints name the command that reaches skd here: spice-kernel-db, or a host's "plp spice" (#52).
+    set_prog(ctx.command_path)
     if ctx.invoked_subcommand is None:
         # No subcommand — show a useful summary if possible, else help.
         _show_default_summary()
@@ -190,7 +233,7 @@ def _show_default_summary() -> None:
     config = load_config()
     if not config:
         console.print(
-            "No configuration found. Run [bold]spice-kernel-db config --setup[/bold] to get started.\n"
+            f"No configuration found. Run [bold]{prog()} config --setup[/bold] to get started.\n"
         )
         return
 
@@ -198,8 +241,8 @@ def _show_default_summary() -> None:
     if not db_path.is_file():
         console.print(
             "No database yet. Quick start:\n"
-            "  [bold]spice-kernel-db browse[/bold] MISSION  # see available metakernels (adds the mission)\n"
-            "  [bold]spice-kernel-db get[/bold]             # download one interactively\n"
+            f"  [bold]{prog()} browse[/bold] MISSION  # see available metakernels (adds the mission)\n"
+            f"  [bold]{prog()} get[/bold]             # download one interactively\n"
         )
         return
 
@@ -209,16 +252,16 @@ def _show_default_summary() -> None:
     if rows:
         console.print(_metakernel_table(rows, index_style="dim"))
         console.print(
-            "\n[dim]Use 'spice-kernel-db check-local <filename>' to verify kernel availability.\n"
-            "Use 'spice-kernel-db which <kernel>' to get a kernel's local path.\n"
-            "Use 'spice-kernel-db get <filename>' to fetch its latest version.\n"
-            "Run 'spice-kernel-db --help' for all commands.[/dim]\n"
+            f"\n[dim]Use '{prog()} check-local <filename>' to verify kernel availability.\n"
+            f"Use '{prog()} which <kernel>' to get a kernel's local path.\n"
+            f"Use '{prog()} get <filename>' to fetch its latest version.\n"
+            f"Run '{prog()} --help' for all commands.[/dim]\n"
         )
     else:
         console.print(
             "Database exists but no metakernels acquired yet.\n\n"
-            "  [bold]spice-kernel-db browse[/bold] MISSION  # see available metakernels\n"
-            "  [bold]spice-kernel-db get[/bold]             # download one interactively\n"
+            f"  [bold]{prog()} browse[/bold] MISSION  # see available metakernels\n"
+            f"  [bold]{prog()} get[/bold]             # download one interactively\n"
         )
 
 

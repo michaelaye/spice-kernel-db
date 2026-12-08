@@ -9,6 +9,7 @@ from pathlib import Path
 from rich.console import Console
 from rich.table import Table
 
+from spice_kernel_db.progname import prog
 from spice_kernel_db.db import AmbiguousKernelRoot, KernelDB, RegistryRow, _format_size
 from spice_kernel_db.remote import list_remote_metakernels
 
@@ -37,7 +38,7 @@ def _require_interactive(what: str, hint: str | None = None) -> None:
     """
     if not _interactive():
         hint = hint or ("Pass the values instead, e.g. "
-                        "spice-kernel-db mission add <NAME> --server NASA|ESA")
+                        f"{prog()} mission add <NAME> --server NASA|ESA")
         print(f"{what} needs a terminal for its menu.\n  {hint}", file=sys.stderr)
         sys.exit(2)
 
@@ -205,15 +206,15 @@ def _select_local_metakernel(
         err_console.print(
             f"[yellow]No locally acquired metakernels{mission_hint}.[/yellow]\n\n"
             f"[dim]To browse and download metakernels:\n"
-            f"  spice-kernel-db browse [MISSION]\n"
-            f"  spice-kernel-db get [METAKERNEL][/dim]\n",
+            f"  {prog()} browse [MISSION]\n"
+            f"  {prog()} get [METAKERNEL][/dim]\n",
         )
         return None
 
     _menu().print(_metakernel_table(rows))
     _menu().print(
         "\n[dim]To fetch more metakernels: "
-        "spice-kernel-db browse [MISSION][/dim]\n"
+        f"{prog()} browse [MISSION][/dim]\n"
     )
 
     idx = _pick_index(f"Select metakernel [1-{len(rows)}]: ", len(rows), invalid=INVALID)
@@ -244,7 +245,7 @@ def _resolve_mission_mk_dir(
     if not missions:
         err_console.print(
             "[yellow]No missions configured.[/yellow]\n"
-            "[dim]Use 'spice-kernel-db mission add' first.[/dim]",
+            f"[dim]Use '{prog()} mission add' first.[/dim]",
         )
         return None, None
 
@@ -287,7 +288,7 @@ def _interactive_pick_deduplicated_kernel(db: KernelDB) -> str | None:
         err_console.print(
             "[yellow]No deduplicated kernels in the database — every kernel "
             "has a unique name.\nPass a name or hash explicitly: "
-            "spice-kernel-db which <name|hash>[/yellow]"
+            f"{prog()} which <name|hash>[/yellow]"
         )
         return None
 

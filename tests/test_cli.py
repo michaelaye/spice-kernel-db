@@ -2036,3 +2036,55 @@ class TestDedupPrompt:
     def test_flag_skips_the_question(self, tmp_spice_tree, tmp_path):
         self._run(tmp_spice_tree, tmp_path, None, "-y")  # input() raises if called
         assert self._links(tmp_spice_tree) != []
+
+
+class TestMountedUnderAHost:
+    """#52: a host mounts its own copy, and the hints name the host's command path."""
+
+    def _cfg(self, tmp_path):
+        KernelDB(tmp_path / "t.duckdb").close()
+        return Config(db_path=str(tmp_path / "t.duckdb"), kernel_dirs=[str(tmp_path / "k")])
+
+    def test_hint_names_the_host_command(self, tmp_path):
+        import typer
+
+        from spice_kernel_db.cli import exit_code, mount
+
+        parent = typer.Typer()
+
+        @parent.callback()
+        def _host() -> None:
+            pass
+
+        mount(parent, "spice")
+        with patch("spice_kernel_db.config.load_config", return_value=self._cfg(tmp_path)):
+            with pytest.raises(Exception) as exc:
+                parent(["spice", "check-local", "nope.tm"], prog_name="parent",
+                       standalone_mode=False)
+        assert exit_code(exc.value) == 1
+        assert "parent spice get nope.tm" in str(exc.value)
+
+    def test_skd_itself_still_names_spice_kernel_db(self, tmp_path, capsys):
+        from spice_kernel_db.cli import main
+
+        with patch("spice_kernel_db.config.load_config", return_value=self._cfg(tmp_path)):
+            with pytest.raises(SystemExit) as exc:
+                main(["check-local", "nope.tm"])
+        assert exc.value.code == 1
+        assert "spice-kernel-db get nope.tm" in capsys.readouterr().err
+
+    def test_two_mounts_share_no_command_list(self):
+        import typer
+
+        from spice_kernel_db.cli import app, mount
+
+        one, two = mount(typer.Typer(), "a"), mount(typer.Typer(), "b")
+
+        @one.command("host-verb")
+        def _verb() -> None:
+            pass
+
+        names = lambda t: {c.name or c.callback.__name__ for c in t.registered_commands}
+        assert "host-verb" in names(one)
+        assert "host-verb" not in names(two) and "host-verb" not in names(app)
+        assert one.registered_commands is not two.registered_commands

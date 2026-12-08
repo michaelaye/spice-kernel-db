@@ -11,6 +11,7 @@ from typing import Annotated, Optional
 import typer
 from rich.table import Table
 
+from spice_kernel_db.progname import prog
 from spice_kernel_db import config as config_mod
 from spice_kernel_db import registry
 from spice_kernel_db.config import (
@@ -45,7 +46,7 @@ app.add_typer(mission_app, name="mission", rich_help_panel=CONFIGURE,
 def _mission(ctx: typer.Context) -> None:
     if ctx.invoked_subcommand is None:
         names = ",".join(ctx.command.commands)
-        print(f"Usage: spice-kernel-db mission {{{names}}}")
+        print(f"Usage: {prog()} mission {{{names}}}")
 
 
 # The known servers by key (NASA, ESA), built from SPICE_SERVERS so the two never drift (#34).
@@ -90,7 +91,7 @@ def mission_list(ctx: typer.Context) -> None:
         missions = db.list_missions()
     if not missions:
         print("No configured missions.")
-        print("Use 'spice-kernel-db mission add' to set one up.")
+        print(f"Use '{prog()} mission add' to set one up.")
         return
     table = Table(title="Configured missions")
     table.add_column("Mission")
@@ -124,7 +125,7 @@ def _setup_interactive() -> Config:
     """
     _require_interactive(
         "First-run setup",
-        hint="Run spice-kernel-db config --setup at a terminal, or call "
+        hint=f"Run {prog()} config --setup at a terminal, or call "
              "spice_kernel_db.ensure_config(seed_root=<dir>) from Python.",
     )
     print("spice-kernel-db: First-time setup\n")
@@ -185,7 +186,7 @@ def config(
         print(f"{key} = {value}")
     elif verb == "add-root" and len(rest) == 1:
         _show_config(add_root(rest[0], cfg))
-        print(f"  spice-kernel-db scan {rest[0]} indexes it.")
+        print(f"  {prog()} scan {rest[0]} indexes it.")
     elif verb == "remove-root" and len(rest) == 1:
         try:
             _show_config(remove_root(rest[0], cfg))
@@ -193,7 +194,7 @@ def config(
             print(str(e), file=sys.stderr)
             sys.exit(1)
     else:
-        print("Usage: spice-kernel-db config [set <key> <value> | get <key> | "
+        print(f"Usage: {prog()} config [set <key> <value> | get <key> | "
               "add-root <dir> | remove-root <dir>]", file=sys.stderr)
         sys.exit(1)
 
@@ -228,7 +229,7 @@ def reset(
     print("Kernel files are untouched, in:")
     for kernel_root in st.config.kernel_dirs:
         print(f"  {kernel_root}")
-    print("\nTo re-index them:\n  spice-kernel-db scan")
+    print(f"\nTo re-index them:\n  {prog()} scan")
 
 
 # --- mission add: the wizard and its non-interactive twin -----------------
@@ -370,8 +371,8 @@ def _save_mission(
     if not next_steps:
         return
     print("\nNext steps:")
-    print(f"  spice-kernel-db browse {mission_name}")
-    print(f"  spice-kernel-db get <metakernel>.tm --mission {mission_name}")
+    print(f"  {prog()} browse {mission_name}")
+    print(f"  {prog()} get <metakernel>.tm --mission {mission_name}")
 
 
 def _mission_add_interactive(
@@ -439,7 +440,7 @@ def add_mission_by_name(db: KernelDB, name: str) -> str | None:
         checked = ", ".join(f"{label} ({url})" for label, url in SPICE_SERVERS.items())
         print(f"No known server lists a mission called '{name}'.\n"
               f"  Servers checked: {checked}\n"
-              f"  Run 'spice-kernel-db mission add' to pick from their lists.",
+              f"  Run '{prog()} mission add' to pick from their lists.",
               file=sys.stderr)
         return None
     preferred = SPICE_SERVERS[PREFERRED_SERVER]
@@ -451,7 +452,7 @@ def add_mission_by_name(db: KernelDB, name: str) -> str | None:
     if len(hits) != 1:
         found = "no metakernel directory" if not hits else "several metakernel directories"
         print(f"{mission_name} on {server_label}: {found} found.\n"
-              f"  Run 'spice-kernel-db mission add {mission_name} "
+              f"  Run '{prog()} mission add {mission_name} "
               f"--server-url {server_url} --mk-dir-url <url>' to set it by hand.",
               file=sys.stderr)
         return None
@@ -460,8 +461,8 @@ def add_mission_by_name(db: KernelDB, name: str) -> str | None:
                   next_steps=False)
     for other in (u for u in hosting if u != server_url):
         print(f"  Also listed on {server_label_for(other)}. To use that copy instead:\n"
-              f"    spice-kernel-db mission remove {mission_name}\n"
-              f"    spice-kernel-db mission add {mission_name} --server-url {other}")
+              f"    {prog()} mission remove {mission_name}\n"
+              f"    {prog()} mission add {mission_name} --server-url {other}")
     print()
     return mission_name
 

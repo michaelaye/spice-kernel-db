@@ -12,6 +12,7 @@ import typer
 from rich.panel import Panel
 from rich.table import Table
 
+from spice_kernel_db.progname import prog
 from spice_kernel_db.db import KernelDB, _format_size
 
 from ._app import INSPECT, app, open_db, rename_note, renamed, state
@@ -267,20 +268,20 @@ def doctor(
         if poisoned:
             print("    Present on disk, yet flagged as superseded by content that\n"
                   "    exists nowhere: every `update` re-downloads them.\n"
-                  "    Repair: spice-kernel-db scan <directory>")
+                  f"    Repair: {prog()} scan <directory>")
         gone = report["missing_locations"]
         print(f"  Kernel locations whose file is gone: {len(gone)}"
-              + ("  (spice-kernel-db clean --execute)" if gone else ""))
+              + (f"  ({prog()} clean --execute)" if gone else ""))
         for path in gone:
             print(f"    {path}")
         conflicting = report["conflicting_locations"]
         print(f"  Paths registered under more than one hash: {len(conflicting)}"
-              + ("  (spice-kernel-db scan <dir> keeps the one on disk)" if conflicting else ""))
+              + (f"  ({prog()} scan <dir> keeps the one on disk)" if conflicting else ""))
         for path in conflicting:
             print(f"    {path}")
         gone_mk = report["missing_metakernels"]
         print(f"  Tracked metakernels whose file is gone: {len(gone_mk)}"
-              + ("  (spice-kernel-db rm <name>)" if gone_mk else ""))
+              + (f"  ({prog()} rm <name>)" if gone_mk else ""))
         for name in gone_mk:
             print(f"    {name}")
     if report["poisoned"]:
@@ -351,7 +352,7 @@ def which(
             print(f"Not found: {kernel}", file=sys.stderr)
             print(
                 "  Hint: the kernel may exist on disk but not in the database.\n"
-                "  Run 'spice-kernel-db scan <directory>' to re-index.",
+                f"  Run '{prog()} scan <directory>' to re-index.",
                 file=sys.stderr,
             )
             sys.exit(1)

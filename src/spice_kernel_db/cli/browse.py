@@ -10,6 +10,7 @@ from typing import Annotated, Optional
 import typer
 from rich.panel import Panel
 
+from spice_kernel_db.progname import prog
 from spice_kernel_db.db import AmbiguousKernelRoot, KernelDB, MetakernelUnreachableError
 from spice_kernel_db.hashing import guess_mission
 from spice_kernel_db.remote import (
@@ -106,7 +107,7 @@ def browse(
                 print(
                     f"No metakernel directory found at:\n  {url}\n\n"
                     f"This mission may not publish metakernels at this location.\n"
-                    f"Use 'spice-kernel-db mission remove' and re-add with the correct URL.",
+                    f"Use '{prog()} mission remove' and re-add with the correct URL.",
                     file=sys.stderr,
                 )
             except urllib.error.URLError as e:
@@ -119,8 +120,8 @@ def browse(
             if not _interactive():
                 servers = "\n".join(f"  {label}: {u}" for label, u in SPICE_SERVERS.items())
                 print("No configured missions. Name one to look it up on the "
-                      "known servers, e.g. 'spice-kernel-db browse JUICE', or run "
-                      f"'spice-kernel-db mission add' to pick from their lists:\n{servers}")
+                      f"known servers, e.g. '{prog()} browse JUICE', or run "
+                      f"'{prog()} mission add' to pick from their lists:\n{servers}")
                 return
             print("No configured missions yet. Pick one from a server:")
             added = _mission_add_interactive(db, no_dedup=False, next_steps=False)
@@ -237,7 +238,7 @@ def get(
         except AmbiguousKernelRoot as e:
             # Several roots and none holds this mission yet: ask (exit 2 in
             # a script), then fetch again into the chosen root.
-            chosen = _pick_root(e, hint=f"spice-kernel-db get {url} --download-dir <root>")
+            chosen = _pick_root(e, hint=f"{prog()} get {url} --download-dir <root>")
             db.get_metakernel(url, download_dir=chosen, **kwargs)
 
 
@@ -265,9 +266,9 @@ def _refetch(db: KernelDB, name: str, **kwargs) -> None:
             f"  Filename: {e.filename}\n\n"
             f"It is not in the server's [italic]former_versions/[/italic] either.\n\n"
             f"To drop every registry row whose source is gone, run:\n"
-            f"  [bold]spice-kernel-db clean --registry[/bold]\n"
+            f"  [bold]{prog()} clean --registry[/bold]\n"
             f"or remove just this one:\n"
-            f"  [bold]spice-kernel-db rm {e.filename}[/bold]",
+            f"  [bold]{prog()} rm {e.filename}[/bold]",
             title="Metakernel unreachable",
             border_style="red",
         ))

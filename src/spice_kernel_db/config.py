@@ -16,6 +16,7 @@ from __future__ import annotations
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
+from spice_kernel_db.progname import prog
 
 DEFAULT_DB_PATH = "~/.local/share/spice-kernel-db/kernels.duckdb"
 DEFAULT_KERNEL_DIR = "~/.local/share/spice-kernel-db/kernels"
@@ -111,7 +112,7 @@ def default_db_path() -> str:
             f"{LEGACY_DB_PATH}, which is no longer opened automatically "
             f"(the FutureWarning in 0.19.x and 0.20.x said 0.21.0 would stop).\n"
             f"  Either move it:   mv {LEGACY_DB_PATH} {DEFAULT_DB_PATH}\n"
-            f"  or record it:     spice-kernel-db config --setup"
+            f"  or record it:     {prog()} config --setup"
         )
     return DEFAULT_DB_PATH
 
@@ -132,7 +133,7 @@ def load_config() -> Config | None:
         raise ConfigError(
             f"Config file is corrupt: {CONFIG_FILE}\n"
             f"  {e}\n"
-            f"  Fix the file by hand or re-run: spice-kernel-db config --setup"
+            f"  Fix the file by hand or re-run: {prog()} config --setup"
         ) from e
     storage = data.get("storage", {})
     # A file written before #48 holds one kernel_dir.
@@ -309,7 +310,7 @@ def ensure_config(seed_root: str | Path | None = None) -> Config:
     if config is None:
         if seed_root is None:
             raise ConfigError(
-                "No configuration yet. Run: spice-kernel-db config --setup"
+                f"No configuration yet. Run: {prog()} config --setup"
             )
         config = write_first_config(default_db_path(), str(Path(seed_root).expanduser()))
     return config

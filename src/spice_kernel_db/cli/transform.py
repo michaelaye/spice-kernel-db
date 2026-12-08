@@ -8,6 +8,7 @@ from typing import Annotated, Optional
 
 import typer
 
+from spice_kernel_db.progname import prog
 from spice_kernel_db.db import AmbiguousKernelRoot, KernelDB, MetakernelNotTracked
 from spice_kernel_db.remote import SPICE_SERVERS, server_label_for
 
@@ -74,7 +75,7 @@ def import_(
         print(f"  Not on disk ({len(info['missing'])}):")
         for raw in info["missing"]:
             print(f"    {raw}")
-        print(f"  spice-kernel-db get {info['filename']} downloads them once the "
+        print(f"  {prog()} get {info['filename']} downloads them once the "
               f"mission's server is configured.")
 
 
@@ -238,4 +239,4 @@ def _note_new_missions(
 
         print(f"  {name} is not configured for remote access. To browse and get "
               f"its metakernels:\n"
-              f"    spice-kernel-db mission add {name} --server <{servers}>")
+              f"    {prog()} mission add {name} --server <{servers}>")

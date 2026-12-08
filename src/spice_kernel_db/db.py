@@ -32,6 +32,7 @@ from rich.progress import BarColumn, MofNCompleteColumn, Progress, SpinnerColumn
 from rich.table import Table
 from rich.text import Text
 
+from spice_kernel_db.progname import prog
 from spice_kernel_db.config import kernel_roots
 from spice_kernel_db.hashing import (
     KERNEL_EXTENSIONS,
@@ -249,7 +250,7 @@ class MetakernelNotTracked(LookupError):
         super().__init__(
             detail
             or f"'{name}' is not tracked locally; fetch it with "
-               f"`spice-kernel-db get {name}`"
+               f"`{prog()} get {name}`"
         )
 
 
@@ -362,7 +363,7 @@ def _check_verdicts(present: dict, resolves: dict, server: dict | None) -> list[
     n_total = len(present["found"]) + n_missing
     line = f"present         {n_total - n_missing}/{n_total} kernels on disk"
     if n_missing:
-        line += f", {n_missing} missing (spice-kernel-db get)"
+        line += f", {n_missing} missing ({prog()} get)"
     rows = [{"bit": 1, "ok": n_missing == 0, "line": line}]
 
     absent = {"NOT_FOUND", "DANGLING"}
@@ -374,10 +375,10 @@ def _check_verdicts(present: dict, resolves: dict, server: dict | None) -> list[
         ok, line = False, f"resolves        {len(hard)} entries do not resolve soundly (see table)"
     elif misplaced and not n_missing:
         ok, line = False, (f"resolves        {len(misplaced)} entries point at paths that do "
-                           f"not exist (spice-kernel-db rewrite)")
+                           f"not exist ({prog()} rewrite)")
     elif unregistered:
         ok, line = True, (f"resolves        every entry resolves; {unregistered} not in the "
-                          f"database (spice-kernel-db scan)")
+                          f"database ({prog()} scan)")
     else:
         ok, line = True, "resolves        every entry resolves and matches the database"
     rows.append({"bit": 2, "ok": ok, "line": line})
@@ -2264,8 +2265,8 @@ class KernelDB:
             raise MetakernelNotTracked(
                 str(ref),
                 detail=f"'{ref}' is registered at {path} but the file is gone; "
-                       f"run `spice-kernel-db clean --registry` or "
-                       f"`spice-kernel-db get {ref}`",
+                       f"run `{prog()} clean --registry` or "
+                       f"`{prog()} get {ref}`",
             )
         return path
 
@@ -2694,7 +2695,7 @@ class KernelDB:
                     return (
                         f"Remote update available: server modified {entry.date}"
                         f" (acquired {acq_dt:%Y-%m-%d %H:%M}). "
-                        f"Run 'spice-kernel-db get {mk_filename}' to fetch it."
+                        f"Run '{prog()} get {mk_filename}' to fetch it."
                     )
                 break
         return None
@@ -3759,7 +3760,7 @@ class KernelDB:
                 f"Acquisition aborted — [bold]{n_missing}[/bold] "
                 f"kernel(s) would have been downloaded.\n"
                 f"Nothing was added to the database.\n\n"
-                f"Re-run [bold]spice-kernel-db get[/bold] when "
+                f"Re-run [bold]{prog()} get[/bold] when "
                 f"you're ready to download.",
                 title="Aborted",
                 border_style="yellow",
@@ -3975,7 +3976,7 @@ class KernelDB:
                 raise LookupError(
                     f"{mk_filename} was added by scan or import and has no source "
                     f"URL, and its mission has no mk/ URL. Configure the mission "
-                    f"(spice-kernel-db mission add) or pass the URL to get."
+                    f"({prog()} mission add) or pass the URL to get."
                 )
 
         download_dir = download_dir or self.root_for(mission, mk_path)
@@ -4113,7 +4114,7 @@ class KernelDB:
             if aliases:
                 raise LookupError(
                     f"{row.filename} is archived on the server, and the alias "
-                    f"{', '.join(aliases)} still points at it. Run 'spice-kernel-db update' "
+                    f"{', '.join(aliases)} still points at it. Run '{prog()} update' "
                     f"to move the alias to the newer snapshot first."
                 )
             if local.exists():
@@ -4717,7 +4718,7 @@ class KernelDB:
         # Print detailed info
         self._say(f"\nMetakernel: {filename}")
         if row is None:
-            self._say(f"  Not tracked; spice-kernel-db import {mk_path} tracks it.")
+            self._say(f"  Not tracked; {prog()} import {mk_path} tracks it.")
         else:
             self._say(f"  Mission:      {mission}")
             if source_url:
@@ -4986,7 +4987,7 @@ class KernelDB:
                 f" | {n_local} locally acquired"
             )
         if has_outdated:
-            self._say("  Run 'spice-kernel-db get <name>' to update outdated metakernels.")
+            self._say(f"  Run '{prog()} get <name>' to update outdated metakernels.")
         if not archived and not show_versioned and n_files > n_unique:
             self._say("  Use --show-versioned to also show the identical but versioned snapshot metakernels.")
         self._say()
@@ -5505,13 +5506,13 @@ class KernelDB:
             self._show(
                 f"[dim]{len(no_url)} row(s) had no probeable URL "
                 f"(no source_url and no mission mk_dir_url). "
-                f"Use `spice-kernel-db rm <name>` to drop them manually.[/dim]"
+                f"Use `{prog()} rm <name>` to drop them manually.[/dim]"
             )
 
         if archived:
             self._show(
                 f"[dim]{len(archived)} metakernel(s) moved to former_versions/ on the "
-                f"server, kept: {', '.join(archived)}. `spice-kernel-db outdated` "
+                f"server, kept: {', '.join(archived)}. `{prog()} outdated` "
                 f"lists them as archived.[/dim]"
             )
 
