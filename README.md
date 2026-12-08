@@ -49,7 +49,7 @@ Browse, get, and manage SPICE kernels and metakernels across NASA and ESA missio
 1. **Mission setup**: Configure missions from NASA NAIF or ESA SPICE servers with an interactive dialog.
 
 2. **Browse & get**: Browse available metakernels for a mission, then get one — the tool downloads all missing kernels automatically and makes the metakernel ready to use locally.
-   Missions whose metakernels exist only in NAIF's PDS archive bundles (Cassini, MRO, MSL, Juno, Akatsuki, Hayabusa2 and about 30 more) work the same way. A kernel is reused from disk only when it is the file the server has; `skd outdated` reports what changed, `skd update` performs it, and `skd check-full` compares one metakernel with its server.
+   Missions whose metakernels exist only in NAIF's PDS archive bundles (Cassini, MRO, MSL, Juno, Akatsuki, Hayabusa2 and about 30 more) work the same way. A kernel is reused from disk only when it is the file the server has; `skd outdated` reports what changed, `skd update` performs it, `skd check-full` compares one metakernel with its server, and `skd diff bc_ops.tm` shows which kernels a new snapshot added, removed or replaced.
 
 3. **Metakernel rewriting**: Rewrites `.tm` files for local use with **minimal edits** — only `PATH_VALUES` is changed, everything else stays identical to the original. A symlink tree bridges the gap between where the metakernel expects files and where they actually live on disk.
 
