@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-08
+
 ### Added
 
 - `spice_kernel_db.cli.mount(parent, name, panel=None)` gives a host program its
@@ -1645,7 +1647,8 @@ spice-kernel-db check <your-metakernel.tm>
   reference)
 - Comprehensive test suite (30 tests)
 
-[Unreleased]: https://github.com/michaelaye/spice-kernel-db/compare/v0.32.0...HEAD
+[Unreleased]: https://github.com/michaelaye/spice-kernel-db/compare/v0.33.0...HEAD
+[0.33.0]: https://github.com/michaelaye/spice-kernel-db/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/michaelaye/spice-kernel-db/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/michaelaye/spice-kernel-db/compare/v0.30.1...v0.31.0
 [0.30.1]: https://github.com/michaelaye/spice-kernel-db/compare/v0.30.0...v0.30.1
