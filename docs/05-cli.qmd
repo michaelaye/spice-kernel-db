@@ -76,6 +76,7 @@ The last column says what changed with the rename in issue #47. The old names ar
 | `clean` | maintain | Drops rows and symlinks that point at nothing. | renamed, options regrouped |
 | `dedup` | maintain | Replaces duplicate kernel files with symlinks. | unchanged |
 | `reset` | maintain | Deletes the database. | moved to the maintain group |
+| `missions` | configure | Every mission on the known servers with metakernels, and where they come from. | new in 0.34 |
 | `mission add/list/remove` | configure | Manages configured missions. | unchanged |
 | `config` | configure | Shows or updates the configuration, including the kernel roots. | `add-root` and `remove-root` added (#48) |
 
@@ -763,6 +764,27 @@ Deletes only the DuckDB database file. Kernel files in the configured kernel dir
 skd scan ~/.local/share/spice-kernel-db/kernels
 ```
 
+
+## `missions`
+
+Every mission on the known servers (NASA's NAIF and ESA) that has metakernels, and where they come from: the server's own `kernels/mk/` directory, or a PDS archive bundle that the curated registry points to (`mission_registry.toml`). Missions you have configured are marked. It reads only; nothing is configured or downloaded.
+
+```bash
+skd missions [--server NASA|ESA] [--all] [--json]
+```
+
+| Option | Description |
+|--------|-------------|
+| `--server` | Only this server. |
+| `--all` | Also list the directories with no known metakernels (Voyager, and non-mission folders such as `toolkit`). |
+| `--json` | The rows as JSON: `mission`, `server`, `source` (`mk`, `registry` or null), `configured`, `error`. |
+
+Each mission directory gets one HEAD request for its `kernels/mk/`, in parallel, so a full run takes a few seconds. The registry's archive locations are not probed again; they were checked when they were added. A server that cannot be listed gives one row with the reason instead of failing the command. A mission is listed once per server that carries it: JUICE is on ESA's server and on NAIF's mirror. `browse <mission>` then lists its metakernels; `mission list` shows only the configured ones.
+
+```bash
+# What can I get from ESA?
+skd missions --server ESA
+```
 
 ## `mission`
 

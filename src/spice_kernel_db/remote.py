@@ -237,6 +237,60 @@ def list_remote_missions(server_url: str) -> list[str]:
     return missions
 
 
+def known_missions(
+    servers: dict[str, str] | None = None, *, console: Console | None = None,
+) -> list[dict]:
+    """Every mission on the known SPICE servers, with where its metakernels come from.
+
+    For each server the top-level listing is read, and each mission directory gets a HEAD request
+    for ``kernels/mk/`` (in parallel). A mission without that directory still has metakernels when
+    the curated registry (``mission_registry.toml``) points it at a PDS archive bundle on that
+    server; missions that only the registry knows (Akatsuki, Hayabusa2) are added. The registry
+    entries are not probed here: they were verified when they were added.
+
+    Parameters
+    ----------
+    servers : dict[str, str] | None, default None
+        Server label to base URL; the known servers (``SPICE_SERVERS``) when omitted.
+    console : rich.console.Console | None, default None
+        Where the probe's progress bar draws; none without one.
+
+    Returns
+    -------
+    list[dict]
+        One dict per mission and server, sorted by mission: ``mission``, ``server`` (label),
+        ``source`` (``"mk"`` for the server's ``kernels/mk/``, ``"registry"`` for a PDS archive
+        bundle from the registry, ``None`` for no known metakernels) and ``error`` (``None``, or
+        why a server could not be listed; that server's row then has ``mission`` ``None``).
+    """
+    from spice_kernel_db.registry import load_registry, registry_candidates
+
+    rows: list[dict] = []
+    for label, url in (servers or SPICE_SERVERS).items():
+        base = url if url.endswith("/") else url + "/"
+        try:
+            names = list_remote_missions(base)
+        except OSError as exc:
+            rows.append({"mission": None, "server": label, "source": None,
+                         "error": f"could not list {base}: {exc}"})
+            continue
+        has_mk = check_mk_availability(base, names, console=console)
+        for name in names:
+            if has_mk.get(name):
+                source = "mk"
+            elif any(c.startswith(base) for c in registry_candidates(name, base)):
+                source = "registry"
+            else:
+                source = None
+            rows.append({"mission": name, "server": label, "source": source, "error": None})
+        listed = {n.lower() for n in names}
+        for mission, entry in load_registry().items():
+            if entry.server == label and mission.lower() not in listed:
+                rows.append({"mission": mission, "server": label, "source": "registry",
+                             "error": None})
+    return sorted(rows, key=lambda r: ((r["mission"] or "").lower(), r["server"]))
+
+
 # Fallback candidate template probed when no registry candidate matches.
 # Placeholders: {server}, {m}.
 #

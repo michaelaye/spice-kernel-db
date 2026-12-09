@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `skd missions` lists every mission on the known servers that has metakernels,
+  and where they come from: the server's `kernels/mk/` or a PDS archive bundle
+  from the registry, with the configured ones marked (`--server`, `--all`,
+  `--json`). `remote.known_missions()` returns the same rows. Before, only the
+  interactive `mission add` showed the list, and it counted the 32 registry
+  missions as having no metakernels.
+
 ## [0.33.0] - 2026-12-08
 
 ### Added

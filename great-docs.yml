@@ -70,6 +70,8 @@ skill:
       use: "skd get URL -y"
     - need: "From a shell: what changed on the servers for everything skd tracks"
       use: "skd outdated to see the available updates, skd update to perform them, after showing them and asking once; --yes in scripts"
+    - need: "From a shell: which missions have metakernels at all, and from where"
+      use: "skd missions, with --server NASA|ESA or --json as needed; then skd browse MISSION"
     - need: "From a shell: what changed between two versions of a metakernel"
       use: "skd diff BASE.tm compares the two newest snapshots; skd diff OLD NEW names both; --json for scripts"
     - need: "From a shell: whether a tracked metakernel is complete"

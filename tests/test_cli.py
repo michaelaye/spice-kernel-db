@@ -1395,7 +1395,7 @@ class TestVerbTree:
     alias that prints its rename note; scan never prompts."""
 
     NEW_VERBS = {"browse", "get", "outdated", "update", "ls", "show", "which", "coverage",
-                 "stats", "check-local", "check-full", "diff", "doctor", "scan", "import", "rewrite", "rm", "clean", "dedup",
+                 "stats", "check-local", "check-full", "diff", "missions", "doctor", "scan", "import", "rewrite", "rm", "clean", "dedup",
                  "reset", "mission", "config"}
     OLD_VERBS = {"list", "metakernels", "mk", "resolve", "aliases", "duplicates",
                  "prune", "verify", "check"}
@@ -2088,3 +2088,71 @@ class TestMountedUnderAHost:
         assert "host-verb" in names(one)
         assert "host-verb" not in names(two) and "host-verb" not in names(app)
         assert one.registered_commands is not two.registered_commands
+
+
+class TestKnownMissions:
+    """skd missions: every mission on the known servers and where its metakernels come from."""
+
+    SERVERS = {"NASA": "https://naif.example/", "ESA": "https://esa.example/"}
+
+    def _patches(self):
+        listing = {"https://naif.example/": ["CASSINI", "JUICE", "toolkit"],
+                   "https://esa.example/": ["JUICE"]}
+        mk = {("https://naif.example/", "JUICE"): True, ("https://esa.example/", "JUICE"): True}
+        registry = {"CASSINI": ["https://naif.example/pds/cosp_1000/extras/mk/"]}
+        from spice_kernel_db.registry import MissionEntry
+
+        return (
+            patch("spice_kernel_db.remote.list_remote_missions",
+                  side_effect=lambda url: listing[url]),
+            patch("spice_kernel_db.remote.check_mk_availability",
+                  side_effect=lambda url, names, **k: {n: mk.get((url, n), False) for n in names}),
+            patch("spice_kernel_db.registry.registry_candidates",
+                  side_effect=lambda m, url: registry.get(m, [])),
+            patch("spice_kernel_db.registry.load_registry",
+                  return_value={"CASSINI": MissionEntry(candidates=tuple(registry["CASSINI"])),
+                                "VCO": MissionEntry(candidates=("https://naif.example/pds4/vco/",),
+                                                    server="NASA")}),
+        )
+
+    def test_sources(self):
+        from spice_kernel_db.remote import known_missions
+
+        p = self._patches()
+        with p[0], p[1], p[2], p[3]:
+            rows = known_missions(self.SERVERS)
+        got = {(r["mission"], r["server"]): r["source"] for r in rows}
+        assert got == {("CASSINI", "NASA"): "registry", ("JUICE", "ESA"): "mk",
+                       ("JUICE", "NASA"): "mk", ("toolkit", "NASA"): None,
+                       ("VCO", "NASA"): "registry"}
+
+    def test_unreachable_server_is_a_row_not_a_crash(self):
+        from spice_kernel_db.remote import known_missions
+
+        with patch("spice_kernel_db.remote.list_remote_missions",
+                   side_effect=urllib.error.URLError("down")):
+            rows = known_missions({"ESA": "https://esa.example/"})
+        assert rows[0]["mission"] is None and "could not list" in rows[0]["error"]
+
+    def test_cli_marks_configured_and_hides_unsupported(self, tmp_path, capsys):
+        from spice_kernel_db.cli import main
+
+        db = KernelDB(tmp_path / "t.duckdb")
+        db.add_mission("JUICE", "https://esa.example/", "https://esa.example/JUICE/kernels/mk/", True)
+        db.close()
+        cfg = Config(db_path=str(tmp_path / "t.duckdb"), kernel_dirs=[str(tmp_path / "k")])
+        p = self._patches()
+        with p[0], p[1], p[2], p[3], \
+             patch("spice_kernel_db.cli.configure.SPICE_SERVERS", self.SERVERS), \
+             patch("spice_kernel_db.remote.SPICE_SERVERS", self.SERVERS), \
+             patch("spice_kernel_db.cli.configure.server_label_for",
+                   side_effect=lambda u: {v: k for k, v in self.SERVERS.items()}.get(u, "custom")), \
+             patch("spice_kernel_db.config.load_config", return_value=cfg):
+            try:
+                main(["missions", "--json"])
+            except SystemExit as exc:
+                assert not exc.code
+        rows = json.loads(capsys.readouterr().out)
+        assert "toolkit" not in {r["mission"] for r in rows}
+        configured = {(r["mission"], r["server"]) for r in rows if r["configured"]}
+        assert configured == {("JUICE", "ESA")}

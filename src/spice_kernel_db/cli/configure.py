@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import http.client
+import json
 import sys
 from enum import Enum
 from pathlib import Path
@@ -31,6 +32,7 @@ from spice_kernel_db.remote import (
     discover_mk_url,
     list_remote_missions,
     probe_mk_candidates,
+    known_missions,
     server_label_for,
 )
 
@@ -82,6 +84,47 @@ def mission_add(
             _mission_add_noninteractive(db, name, server_url, mk_dir_url, no_dedup)
         else:
             _mission_add_interactive(db, no_dedup)
+
+
+@app.command("missions", rich_help_panel=CONFIGURE, epilog="See also: mission list, browse, mission add",
+             help="Missions on the known servers and where their metakernels come from "
+                  "(the server's mk/ directory or a PDS archive bundle); configured ones marked")
+def missions(
+    ctx: typer.Context,
+    server: Annotated[Optional[ServerName], typer.Option(
+        "--server", case_sensitive=False, help="Only this server")] = None,
+    all_: Annotated[bool, typer.Option(
+        "--all", help="Also list directories with no known metakernels")] = False,
+    json_: Annotated[bool, typer.Option(
+        "--json", help="Emit the rows as JSON")] = False,
+) -> None:
+    servers = {server.value: SPICE_SERVERS[server.value]} if server else None
+    rows = known_missions(servers, console=None if json_ else console)
+    with open_db(ctx, read_only=True) as db:
+        configured = {(m["name"].lower(), server_label_for(m["server_url"]))
+                      for m in db.list_missions()}
+    for row in rows:
+        row["configured"] = ((row["mission"] or "").lower(), row["server"]) in configured
+    shown = [r for r in rows if r["error"] or all_ or r["source"]]
+    if json_:
+        print(json.dumps(shown, indent=2))
+        return
+    label = {"mk": "mk/", "registry": "PDS archive (registry)", None: "none known"}
+    table = Table(title="Missions with metakernels" if not all_ else "Missions on the known servers")
+    table.add_column("Mission")
+    table.add_column("Server")
+    table.add_column("Metakernels from")
+    table.add_column("Configured", justify="center")
+    for row in shown:
+        if row["error"]:
+            table.add_row("[red]—[/red]", row["server"], f"[red]{row['error']}[/red]", "")
+            continue
+        table.add_row(row["mission"], row["server"], label[row["source"]],
+                      "✓" if row["configured"] else "")
+    console.print(table)
+    n = sum(1 for r in shown if r["source"])
+    console.print(f"{n} missions with metakernels. browse <mission> lists them; "
+                  "configured missions: mission list.")
 
 
 @mission_app.command("list", epilog="See also: mission add, ls",
