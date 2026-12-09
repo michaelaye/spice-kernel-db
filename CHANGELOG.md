@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- Python 3.11 support. The minimum is now Python 3.12, and CI tests 3.12 to
+  3.14. numpy's current releases on conda-forge (2.5) no longer build for 3.11.
+
 ### Added
 
 - `skd missions` lists every mission on the known servers that has metakernels,

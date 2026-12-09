@@ -154,7 +154,7 @@ Both use the same `<server>/<MISSION>/kernels/mk/` directory structure.
 
 ## Dependencies
 
-- Python >= 3.11
+- Python >= 3.12
 - [DuckDB](https://duckdb.org/) >= 1.0
 - [rich](https://rich.readthedocs.io/) >= 14.2
 - [Typer](https://typer.tiangolo.com/) >= 0.27

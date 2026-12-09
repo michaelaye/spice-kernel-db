@@ -27,11 +27,11 @@ build:
 
 requirements:
   host:
-    - python >=3.11
+    - python >=3.12
     - hatchling
     - pip
   run:
-    - python >=3.11
+    - python >=3.12
     # conda-forge names the DuckDB Python bindings python-duckdb, while
     # pyproject asks for `duckdb`; the rest match their PyPI names.
     - python-duckdb >=1.0
