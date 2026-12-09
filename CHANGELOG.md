@@ -7,10 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Removed
-
-- Python 3.11 support. The minimum is now Python 3.12, and CI tests 3.12 to
-  3.14. numpy's current releases on conda-forge (2.5) no longer build for 3.11.
+## [0.34.0] - 2026-12-09
 
 ### Added
 
@@ -20,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `--json`). `remote.known_missions()` returns the same rows. Before, only the
   interactive `mission add` showed the list, and it counted the 32 registry
   missions as having no metakernels.
+
+### Removed
+
+- Python 3.11 support. The minimum is now Python 3.12, and CI tests 3.12 to
+  3.14. numpy's current releases on conda-forge (2.5) no longer build for 3.11.
 
 ## [0.33.0] - 2026-12-08
 
@@ -1661,7 +1663,8 @@ spice-kernel-db check <your-metakernel.tm>
   reference)
 - Comprehensive test suite (30 tests)
 
-[Unreleased]: https://github.com/michaelaye/spice-kernel-db/compare/v0.33.0...HEAD
+[Unreleased]: https://github.com/michaelaye/spice-kernel-db/compare/v0.34.0...HEAD
+[0.34.0]: https://github.com/michaelaye/spice-kernel-db/compare/v0.33.0...v0.34.0
 [0.33.0]: https://github.com/michaelaye/spice-kernel-db/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/michaelaye/spice-kernel-db/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/michaelaye/spice-kernel-db/compare/v0.30.1...v0.31.0
