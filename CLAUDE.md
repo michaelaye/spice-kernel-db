@@ -20,7 +20,7 @@ make docs
 make serve
 ```
 
-There is no linter or formatter configured. CI runs pytest across Python 3.11–3.14; the publish workflow builds the site with great-docs and deploys it to GitHub Pages (chained after CI passes). The API reference is generated from docstrings (numpy style) for the names in `great-docs.yml` `reference:`, which `tests/test_api.py` keeps equal to `spice_kernel_db.__all__`; the guide pages are the numbered `docs/*.qmd` files, the tutorial notebook in `notebooks/` is converted by `make notebooks`.
+There is no linter or formatter configured. CI runs pytest across Python 3.12–3.14; the publish workflow builds the site with great-docs and deploys it to GitHub Pages (chained after CI passes). The API reference is generated from docstrings (numpy style) for the names in `great-docs.yml` `reference:`, which `tests/test_api.py` keeps equal to `spice_kernel_db.__all__`; the guide pages are the numbered `docs/*.qmd` files, the tutorial notebook in `notebooks/` is converted by `make notebooks`.
 
 ## Architecture
 
